@@ -119,6 +119,10 @@ async function app(t, network = true, options = {}) {
           if (options.registerError) return Promise.reject(options.registerError);
           fixture.ledger.cards.forEach(c => { if (c.id === args.cardKey) c.registered = true; });
           return Promise.resolve(plain(fixture.ledger));
+        case 'merge_cards':
+          if (options.mergeError) return Promise.reject(options.mergeError);
+          Object.assign(fixture.ledger, options.ledgerAfterMerge);
+          return Promise.resolve(plain(fixture.ledger));
         case 'remove_camera':
           if (options.removeCameraError) return Promise.reject(options.removeCameraError);
           fixture.cameras = options.camerasAfterRemove || {
@@ -1398,6 +1402,40 @@ const offlineCopies = drives => ({ folder: 'C:\\Pictures\\Card Intake Offline', 
 const ownedChoices = { not_mine_cards: [{ key: 'CARD-ID', capacity_bytes: 256e9, sd_class: 'SDXC' }], not_mine_cameras: [borrowedCamera] };
 
 function choose(a, row, value) { a.$(`input[name="owner-${row}"][value="${value}"]`).click(); }
+
+test('a reformatted SD card offers the camera and size as reasons; only the selected record is used', async t => {
+  const fresh = { ...borrowedCard, sd_class: 'SDXC', capacity_bytes: 256e9 };
+  const saved = { ...fresh, id: 'OLD', volume_id: 'OLD', registered: true };
+  const other = { ...saved, id: 'OTHER', volume_id: 'OTHER' };
+  const ledger = { cards: [fresh, saved, other], imports: [result({ card_key: 'OTHER', card_id: 'OTHER' })],
+    card_matches: { 'CARD-ID': [
+      { card_key: 'OLD', shared_cameras: ['PP-101'], same_capacity: true },
+      { card_key: 'OTHER', shared_cameras: [], same_capacity: true }
+    ] } };
+  const a = await app(t, true, { ledger, ledgerAfterMerge: { cards: [saved, { ...other, volume_id: 'CARD-ID' }], card_matches: {} } });
+  assert.match(a.$('#card-meta .card-match').textContent, /Possible match.*OLD.*Same camera model \(PP-101\).*same capacity/);
+  assert.match(a.$('#cards .new').textContent, /Possible match.*PP-101/);
+  a.$('#start').click();
+  assert.equal(a.$('#ownership-import').disabled, true);
+  assert.equal(a.$('#ownership-body input:checked'), null);
+  assert.equal(a.$('#ownership-body [data-target="OLD"]').closest('label').textContent.includes('PP-101'), true);
+  a.$('#ownership-body [data-target="OTHER"]').click();
+  a.$('#ownership-import').click(); await settle();
+  assert.deepEqual(a.last('merge_cards'), { sourceKey: 'CARD-ID', targetKey: 'OTHER' });
+  assert.equal(a.calls.some(c => c.command === 'register_card'), false);
+  assert.equal(a.fixture.request.expected_card_id, 'CARD-ID');
+  assert.match(a.$('#card-meta').textContent, /1 import by this app/);
+});
+
+test('a failed merge keeps the new card and the import dialog open', async t => {
+  const saved = { ...borrowedCard, id: 'OLD', volume_id: 'OLD', registered: true };
+  const a = await app(t, true, { mergeError: 'Could not save the merge', ledger: { cards: [borrowedCard, saved],
+    card_matches: { 'CARD-ID': [{ card_key: 'OLD', shared_cameras: ['PP-101'], same_capacity: false }] } } });
+  a.$('#start').click(); choose(a, 0, 'merge'); a.$('#ownership-import').click(); await settle();
+  assert.match(a.$('#ownership-error').textContent, /Could not save the merge/);
+  assert.equal(a.fixture.request, null);
+  assert.equal(a.fixture.ledger.cards.length, 2);
+});
 
 test('Before importing shows only applicable rows, requires every choice, and Cancel does nothing', async t => {
   const a = await app(t, true, { ledger: { cards: [borrowedCard] }, camera: borrowedCamera });

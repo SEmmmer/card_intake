@@ -166,10 +166,10 @@
       card({ id: "sn:P640GA20223532F1100", volume_id: "4C1A-77E0", model: "CHIPFANCIER CFE Platinum", formats: 7, capacity_bytes: 640e9,
         first_seen: at(-120, "08:30:00"), last_seen: at(-2, "22:40:00"), insertions: 31, hardware_serial: "P640GA20223532F1100",
         health: [{ at: at(-2, "22:40:00"), health: platinumHealth }] }),
-      card({ id: "9A3E-1B20", volume_id: "9A3E-1B20", sd_class: "SDXC", capacity_bytes: 127865454592,
+      card({ id: "9A3E-1B20", volume_id: "9A3E-1B20", sd_class: "SDXC", capacity_bytes: 255869321216, camera_models: ["PP-101"],
         first_seen: at(-60, "12:00:00"), last_seen: at(-5, "20:15:00"), insertions: 9 }),
       // The card in F:, seen for the first time: not saved until it's registered.
-      card({ id: SD_KEY, volume_id: SD_KEY, sd_class: "SDXC", capacity_bytes: 255869321216, first_seen: now(), last_seen: now(), registered: false })
+      card({ id: SD_KEY, volume_id: SD_KEY, sd_class: "SDXC", capacity_bytes: 255869321216, camera_models: ["PP-101"], first_seen: now(), last_seen: now(), registered: false })
     ],
     cameras: [],
     imports: []
@@ -198,7 +198,7 @@
       card_key: "sn:P640GA20223532F1100", camera: "NIKON Z 9", photos: 1204, videos: 0, total_bytes: 1204 * 45e6,
       average_bytes_per_sec: 812e6, shoots: [rel(day(-2), "Wedding-Rossi")], ratings: ratings(1204, 0, 0) }),
     done({ started_at: at(-5, "20:11:40.007"), finished_at: at(-5, "20:13:52.660"), root: "F:\\", card_id: "9A3E-1B20", card_key: "9A3E-1B20",
-      camera: "NIKON Z f", photos: 238, videos: 4, total_bytes: 238 * 25e6 + 4 * 1.4e9, average_bytes_per_sec: 88e6,
+      camera: "PP-101", photos: 238, videos: 4, total_bytes: 238 * 25e6 + 4 * 1.4e9, average_bytes_per_sec: 88e6,
       shoots: [rel(day(-5), "Street")], ratings: ratings(238, 0, 3) }),
     done({ started_at: at(-8, "21:45:19.441"), finished_at: at(-8, "21:46:03.882"), card_id: "738E-0C9A", card_key: CF_KEY,
       camera: "ILCE-7RM6", photos: 397, videos: 2, total_bytes: 397 * ARW + 2 * XAVC, average_bytes_per_sec: 698e6,
@@ -317,12 +317,45 @@
     var r = reports[root], rec = ledger.cards.filter(function (c) { return c.id === r.card_key; })[0];
     if (!rec) {
       rec = card({ id: r.card_key, volume_id: r.volume.id, model: r.drive.card_serial ? r.drive.product : null, bus: r.drive.bus,
-        sd_class: r.details.sd_class || null, capacity_bytes: r.volume.total_bytes, first_seen: now(), hardware_serial: r.drive.card_serial,
+        sd_class: r.details.sd_class || null, capacity_bytes: r.volume.total_bytes, camera_models: r.camera ? [r.camera.model] : [], first_seen: now(), hardware_serial: r.drive.card_serial,
         health: r.health ? [{ at: now(), health: r.health }] : [], registered: false });
       ledger.cards.unshift(rec);
     }
     rec.last_seen = now();
     return rec;
+  }
+
+  function ledgerView() {
+    var view = copy(ledger);
+    view.card_matches = {};
+    view.cards.filter(function (c) { return c.sd_class; }).forEach(function (c) {
+      view.card_matches[c.id] = view.cards.filter(function (other) {
+        return other.id !== c.id && other.registered && other.sd_class === c.sd_class;
+      }).map(function (other) {
+        return { card_key: other.id, same_capacity: c.capacity_bytes === other.capacity_bytes,
+          shared_cameras: (c.camera_models || []).filter(function (model) { return (other.camera_models || []).includes(model); }) };
+      });
+    });
+    return view;
+  }
+
+  function mergeCards(sourceKey, targetKey) {
+    var choices = ledgerView().card_matches[sourceKey] || [];
+    if (!choices.some(function (m) { return m.card_key === targetKey; })) return Promise.reject("Choose a compatible saved SD card.");
+    var source = ledger.cards.find(function (c) { return c.id === sourceKey; });
+    var target = ledger.cards.find(function (c) { return c.id === targetKey; });
+    target.formats += source.formats + Number(target.volume_id !== source.volume_id);
+    target.insertions += source.insertions;
+    if (source.last_seen >= target.last_seen) {
+      target.volume_id = source.volume_id; target.last_seen = source.last_seen;
+      target.capacity_bytes = source.capacity_bytes; target.filesystem = source.filesystem; target.bus = source.bus;
+    }
+    if (source.first_seen < target.first_seen) target.first_seen = source.first_seen;
+    target.camera_models = Array.from(new Set((target.camera_models || []).concat(source.camera_models || [])));
+    ledger.cards = ledger.cards.filter(function (c) { return c !== source; });
+    ledger.imports.forEach(function (r) { if (r.card_key === sourceKey) r.card_key = targetKey; });
+    Object.values(reports).forEach(function (r) { if (r.card_key === sourceKey) r.card_key = targetKey; });
+    return wait(300, ledgerView());
   }
 
   /* ---------- Import ---------- */
@@ -756,12 +789,15 @@
         });
       case "register_card":
         ledger.cards.forEach(function (c) { if (c.id === args.cardKey) c.registered = true; });
-        return wait(300, copy(ledger));
+        return wait(300, ledgerView());
+      case "merge_cards":
+        return mergeCards(args.sourceKey, args.targetKey);
       case "remove_card":
         ledger.cards = ledger.cards.filter(function (c) { return c.id !== args.cardKey; });
-        return wait(300, copy(ledger));
+        Object.values(reports).forEach(function (r) { if (r.card_key === args.cardKey && !r.drive.card_serial) r.card_key = r.volume.id; });
+        return wait(300, ledgerView());
       case "get_ledger":
-        return Promise.resolve(copy(ledger));
+        return Promise.resolve(ledgerView());
       case "get_settings":
         return Promise.resolve(Object.assign({ nas_root: nas.root, lightroom: copy(lightroom), deliver_to: deliverySetup.deliver_to, folded: folded.slice(), ftp_root: demoFtp.root }, notMineResponse()));
       case "save_ftp_folder":

@@ -100,6 +100,27 @@ test('the demo shows a new SD card and a new camera, and registers and removes t
   assert.deepEqual(errors, []);
 });
 
+test('My Cards merges two registered SD records after displaying the shared camera model', async t => {
+  const { window, $, until, errors } = await demo(t);
+  await until(() => $('#start'), 'the inserted card');
+  [...window.document.querySelectorAll('.picker button')].find(b => b.textContent === 'F:').click();
+  (await until(() => $('#desk-register-card'), 'the new SD record')).click();
+  const merge = await until(() => $('#cards .item:not(.new) .chip.live')?.closest('.item').querySelector('[data-merge-card]'), 'Merge on the registered SD card');
+  merge.click();
+  assert.match($('#ownership-body').textContent, /Possible match.*9A3E-1B20.*Same camera model \(PP-101\).*same capacity/);
+  assert.equal($('#ownership-import').disabled, true);
+  $('#ownership-cancel').click();
+  assert.equal(window.document.querySelectorAll('#cards .item').length, 4);
+  merge.click();
+  $('#ownership-body [data-target="9A3E-1B20"]').click();
+  $('#ownership-import').click();
+  await until(() => $('#ownership-dialog').hidden, 'the confirmed merge');
+  assert.equal(window.document.querySelectorAll('#cards .item').length, 3);
+  assert.match($('#card-meta').textContent, /1 import by this app/);
+  assert.equal($('#desk-register-card'), null);
+  assert.deepEqual(errors, []);
+});
+
 test('the demo stops an import, then resumes it and skips what was copied', async t => {
   const { window, $, until, errors } = await demo(t);
   await until(() => $('#start') && !$('#start').disabled, 'the inserted card');

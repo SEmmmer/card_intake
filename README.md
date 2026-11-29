@@ -129,6 +129,8 @@ Under **Deliver → Finished photos folder and Immich**, choose the folder Immic
 
 A card the app can reach itself is known by its serial number, so formatting it in the camera keeps its record. Behind other USB bridges, and for SD cards in USB readers, only the volume ID is known, and a formatted card shows up as new (a Sony MRW-G3 on a plain USB port, rather than USB4, is such a bridge). The next time the app reads the card's serial number, on insertion or with **Read card health**, that record folds back into the card's own, with its imports. SD cards keep no health log. **Card details** shows what any card and its reader reveal without admin rights: the reader, its link speed, the SD size class and lock switch, and file system warnings.
 
+For a formatted SD card, **Choose existing card…** on the new card or select a saved card under **Before importing**. **Possible match** shows evidence such as a shared camera model or the same capacity. If both records are already in **My Cards**, use **Merge…** on one and select the record to keep. Both import histories stay attached to that record, including their original dates and volume IDs.
+
 **Shutter counts.** ExifTool reads the count of every photo on an inserted card, and the app keeps one count range per camera and shooting day. **Read NAS photos** reads every photo already on the share, so the graph goes back to the first shoot.
 
 - Only **My Cameras** keep a history. A camera or card seen for the first time is a **New Camera** or **New Card** until you **Register** it. **Remove** (click twice) deletes a camera's history on every computer, or forgets a card on this one.

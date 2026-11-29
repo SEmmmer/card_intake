@@ -23,7 +23,7 @@ use card_intake_core::{
     exiftool::{self, ShutterSample},
     grouping::{self, ShootGroup},
     health::{self, CardHealth, HealthOutcome},
-    ledger::{CameraSighting, CardSighting, Ledger},
+    ledger::{CameraSighting, CardMatch, CardSighting, Ledger},
     nas::{self, Location, NasCheck},
     scan::{self, MediaFile, MediaKind, TimeSource},
     shutter::{self, CameraView, ShutterDb},
@@ -355,7 +355,8 @@ async fn read_card(root: String, state: State<'_, AppState>) -> Result<CardRepor
     }
     let now = Local::now().naive_local();
     let mut ledger = state.ledger.lock().map_err(|e| e.to_string())?;
-    let seen = sighting(&report.volume, &report.drive, &report.details);
+    let mut seen = sighting(&report.volume, &report.drive, &report.details);
+    seen.camera_model = report.camera.as_ref().map(|camera| camera.model.clone());
     refuse_another_cards_folders(&ledger, &seen)?;
     report.card_key = ledger.record_card(seen, now);
     if let Some(card) = report
@@ -500,6 +501,8 @@ fn sighting(volume: &VolumeInfo, drive: &DriveIdentity, details: &CardDetails) -
         bus: drive.bus.clone(),
         sd_class: details.sd_class.clone(),
         capacity_bytes: volume.total_bytes,
+        media_bytes: details.capacity_bytes,
+        camera_model: None,
         filesystem: volume.filesystem.clone(),
         reader: volume.reader.clone(),
     }
@@ -617,24 +620,50 @@ async fn remove_camera(
 
 /// Adds a card to My Cards, with what this app learned about it since it was inserted.
 #[tauri::command]
-fn register_card(card_key: String, state: State<'_, AppState>) -> Result<Ledger, String> {
+fn register_card(card_key: String, state: State<'_, AppState>) -> Result<LedgerView, String> {
     let mut ledger = state.ledger.lock().map_err(|e| e.to_string())?;
     if !ledger.register_card(&card_key) {
         return Err("This card isn't known any more. Insert it again to register it.".into());
     }
     state.save_ledger(&ledger)?;
-    Ok(ledger.clone())
+    Ok(LedgerView::new(&ledger))
+}
+
+#[tauri::command]
+fn merge_cards(
+    source_key: String,
+    target_key: String,
+    state: State<'_, AppState>,
+) -> Result<LedgerView, String> {
+    let _gate = state.activity_gate.lock().map_err(|e| e.to_string())?;
+    if state.imports.is_active() {
+        return Err("Wait for the current transfer to finish before merging card records.".into());
+    }
+    let mut ledger = state.ledger.lock().map_err(|e| e.to_string())?;
+    let settings = state.settings.lock().map_err(|e| e.to_string())?;
+    if settings
+        .not_mine_cards
+        .iter()
+        .any(|c| c.key == source_key || c.key == target_key)
+    {
+        return Err("A card marked Not mine cannot be merged into My Cards.".into());
+    }
+    let mut updated = ledger.clone();
+    updated.merge_sd_cards(&source_key, &target_key)?;
+    state.save_ledger(&updated)?;
+    *ledger = updated;
+    Ok(LedgerView::new(&ledger))
 }
 
 /// Removes this computer's card record. Its import results stay in the ledger.
 #[tauri::command]
-fn remove_card(card_key: String, state: State<'_, AppState>) -> Result<Ledger, String> {
+fn remove_card(card_key: String, state: State<'_, AppState>) -> Result<LedgerView, String> {
     let mut ledger = state.ledger.lock().map_err(|e| e.to_string())?;
     let mut updated = ledger.clone();
     updated.remove_card(&card_key);
     state.save_ledger(&updated)?;
     *ledger = updated;
-    Ok(ledger.clone())
+    Ok(LedgerView::new(&ledger))
 }
 
 /// Every camera's shutter count history, merged with the shared database when the
@@ -680,12 +709,28 @@ fn exiftool_note() -> String {
     }
 }
 
+#[derive(Serialize)]
+struct LedgerView {
+    #[serde(flatten)]
+    ledger: Ledger,
+    card_matches: std::collections::BTreeMap<String, Vec<CardMatch>>,
+}
+
+impl LedgerView {
+    fn new(ledger: &Ledger) -> Self {
+        Self {
+            ledger: ledger.clone(),
+            card_matches: ledger.card_matches(),
+        }
+    }
+}
+
 #[tauri::command]
-fn get_ledger(state: State<'_, AppState>) -> Result<Ledger, String> {
+fn get_ledger(state: State<'_, AppState>) -> Result<LedgerView, String> {
     state
         .ledger
         .lock()
-        .map(|l| l.clone())
+        .map(|l| LedgerView::new(&l))
         .map_err(|e| e.to_string())
 }
 
@@ -1260,6 +1305,7 @@ fn main() {
             get_cameras,
             register_camera,
             register_card,
+            merge_cards,
             remove_camera,
             remove_card,
             library::scan_library,

@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::Path;
 
+mod sd;
+pub use sd::CardMatch;
+
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Ledger {
     pub cards: Vec<CardRecord>,
@@ -36,10 +39,17 @@ pub struct CardRecord {
     /// "SDHC", "SDXC"... for an SD card, from its size.
     #[serde(default)]
     pub sd_class: Option<String>,
-    /// Formats noticed: the same card (by serial number) came back with a new volume ID.
+    /// Changes of volume ID recognised by hardware serial or confirmed by the user.
     #[serde(default)]
     pub formats: u32,
     pub capacity_bytes: Option<u64>,
+    /// Whole-media bytes, when reported by the reader. The volume's usable size can
+    /// change with its file system.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_bytes: Option<u64>,
+    /// Camera models observed on this card, including before its first import.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub camera_models: Vec<String>,
     pub filesystem: Option<String>,
     pub reader: Option<String>,
     pub first_seen: NaiveDateTime,
@@ -66,6 +76,15 @@ fn registered() -> bool {
 impl CardRecord {
     pub fn current_volume_id(&self) -> &str {
         self.volume_id.as_deref().unwrap_or(&self.id)
+    }
+
+    fn remember_camera(&mut self, model: Option<&str>) {
+        if let Some(model) = model.map(str::trim).filter(|s| !s.is_empty())
+            && self.could_be_sd()
+            && !self.camera_models.iter().any(|s| s == model)
+        {
+            self.camera_models.push(model.to_owned());
+        }
     }
 }
 
@@ -106,6 +125,8 @@ pub struct CardSighting {
     pub bus: Option<String>,
     pub sd_class: Option<String>,
     pub capacity_bytes: Option<u64>,
+    pub media_bytes: Option<u64>,
+    pub camera_model: Option<String>,
     pub filesystem: Option<String>,
     pub reader: Option<String>,
 }
@@ -121,6 +142,7 @@ pub struct CameraSighting {
 
 impl Ledger {
     pub fn record_import(&mut self, result: crate::import::ImportResult) {
+        sd::remember_import_camera(&mut self.cards, &result);
         self.imports.retain(|r| r.started_at != result.started_at);
         self.imports.insert(0, result);
         while self.imports.len() > 100 {
@@ -141,7 +163,13 @@ impl Ledger {
     /// Loads the ledger, or starts an empty one if the file doesn't exist yet.
     pub fn load(path: &Path) -> io::Result<Self> {
         match std::fs::read_to_string(path) {
-            Ok(text) => serde_json::from_str(&text).map_err(io::Error::other),
+            Ok(text) => {
+                let mut ledger: Self = serde_json::from_str(&text).map_err(io::Error::other)?;
+                for import in &ledger.imports {
+                    sd::remember_import_camera(&mut ledger.cards, import);
+                }
+                Ok(ledger)
+            }
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e),
         }
@@ -230,7 +258,7 @@ impl Ledger {
         let found = self
             .find_card(&seen)
             .map(|i| match self.volume_only_twin(i, &seen) {
-                Some(twin) => self.fold_into(twin, i),
+                Some(twin) => self.fold_into(twin, i, true),
                 None => i,
             });
         let key = match found {
@@ -251,17 +279,24 @@ impl Ledger {
                 card.bus = seen.bus.or(card.bus.take());
                 card.sd_class = seen.sd_class.or(card.sd_class.take());
                 card.capacity_bytes = seen.capacity_bytes.or(card.capacity_bytes);
+                card.media_bytes = seen.media_bytes.or(card.media_bytes);
+                card.remember_camera(seen.camera_model.as_deref());
                 card.filesystem = seen.filesystem.or(card.filesystem.take());
                 card.reader = seen.reader.or(card.reader.take());
                 card.id.clone()
             }
             None => {
-                let id = match (&seen.hardware_serial, &seen.volume_id) {
+                let mut id = match (&seen.hardware_serial, &seen.volume_id) {
                     (Some(serial), _) => format!("sn:{serial}"),
                     (None, Some(volume)) => volume.clone(),
                     (None, None) => return None,
                 };
-                self.cards.push(CardRecord {
+                // A saved card may still use its first volume ID as its key after
+                // formatting. A different sighting must get its own record.
+                if self.cards.iter().any(|card| card.id == id) {
+                    id = format!("card:{}", uuid::Uuid::new_v4());
+                }
+                let mut card = CardRecord {
                     id: id.clone(),
                     volume_id: seen.volume_id,
                     name: None,
@@ -270,6 +305,8 @@ impl Ledger {
                     sd_class: seen.sd_class,
                     formats: 0,
                     capacity_bytes: seen.capacity_bytes,
+                    media_bytes: seen.media_bytes,
+                    camera_models: Vec::new(),
                     filesystem: seen.filesystem,
                     reader: seen.reader,
                     first_seen: now,
@@ -278,7 +315,9 @@ impl Ledger {
                     hardware_serial: seen.hardware_serial,
                     health: Vec::new(),
                     registered: false,
-                });
+                };
+                card.remember_camera(seen.camera_model.as_deref());
+                self.cards.push(card);
                 id
             }
         };
@@ -364,7 +403,9 @@ impl Ledger {
                 })
         });
         let index = match (by_serial, by_volume) {
-            (Some(card), Some(sighting)) if card != sighting => self.fold_into(sighting, card),
+            (Some(card), Some(sighting)) if card != sighting => {
+                self.fold_into(sighting, card, true)
+            }
             (Some(i), _) | (None, Some(i)) => i,
             (None, None) => return None,
         };
@@ -376,40 +417,75 @@ impl Ledger {
         Some(key)
     }
 
-    /// Folds the record at `from` (the card as inserted, known by its volume ID) into the
-    /// record at `into` (the same card, known by its serial number). Returns the new
-    /// index of `into`.
-    fn fold_into(&mut self, from: usize, into: usize) -> usize {
+    /// Keeps the chosen record's key and moves both histories to it. A live hardware
+    /// reading identifies the current volume; for manual merges the latest sighting does.
+    fn fold_into(&mut self, from: usize, into: usize, source_is_current: bool) -> usize {
+        let source = &self.cards[from];
+        let target = &self.cards[into];
+        // An old import may only have a volume ID. Claim it only if no other card
+        // also has that volume. Keep the volume recorded by the import itself.
+        let volumes = [
+            &source.id,
+            source.current_volume_id(),
+            &target.id,
+            target.current_volume_id(),
+        ];
+        let volumes: Vec<&str> = volumes
+            .into_iter()
+            .filter(|v| {
+                !self.cards.iter().enumerate().any(|(i, c)| {
+                    i != from && i != into && (c.current_volume_id() == *v || c.id == *v)
+                })
+            })
+            .collect();
+        for import in &mut self.imports {
+            let belongs = match import.card_key.as_deref() {
+                Some(key) => key == source.id,
+                None => import
+                    .card_id
+                    .as_deref()
+                    .is_some_and(|id| volumes.contains(&id)),
+            };
+            if belongs {
+                import.card_key = Some(target.id.clone());
+            }
+        }
         let seen = self.cards.remove(from);
         let into = if from < into { into - 1 } else { into };
         let card = &mut self.cards[into];
-        if card.current_volume_id() != seen.current_volume_id() {
-            card.formats += 1;
+        card.formats +=
+            seen.formats + u32::from(card.current_volume_id() != seen.current_volume_id());
+        if source_is_current {
+            card.volume_id = Some(seen.current_volume_id().to_string());
         }
-        card.volume_id = Some(seen.current_volume_id().to_string());
         // A registered card stays registered whichever way it was recognised.
         card.registered |= seen.registered;
         card.insertions += seen.insertions;
         card.first_seen = card.first_seen.min(seen.first_seen);
         card.last_seen = card.last_seen.max(seen.last_seen);
         card.name = card.name.take().or(seen.name);
-        // The newer sighting's connection and file system win.
-        card.bus = seen.bus.or(card.bus.take());
-        card.sd_class = seen.sd_class.or(card.sd_class.take());
-        card.capacity_bytes = seen.capacity_bytes.or(card.capacity_bytes);
-        card.filesystem = seen.filesystem.or(card.filesystem.take());
-        card.reader = seen.reader.or(card.reader.take());
+        card.hardware_serial = card.hardware_serial.take().or(seen.hardware_serial);
+        card.model = card.model.take().or(seen.model);
+        card.media_bytes = card.media_bytes.or(seen.media_bytes);
+        card.sd_class = card.sd_class.take().or(seen.sd_class);
+        fn latest<T>(target: Option<T>, source: Option<T>, source_is_current: bool) -> Option<T> {
+            if source_is_current {
+                source.or(target)
+            } else {
+                target.or(source)
+            }
+        }
+        card.bus = latest(card.bus.take(), seen.bus, source_is_current);
+        card.capacity_bytes = latest(card.capacity_bytes, seen.capacity_bytes, source_is_current);
+        card.filesystem = latest(card.filesystem.take(), seen.filesystem, source_is_current);
+        card.reader = latest(card.reader.take(), seen.reader, source_is_current);
+        for model in &seen.camera_models {
+            card.remember_camera(Some(model));
+        }
         card.health.extend(seen.health);
         card.health.sort_by_key(|r| r.at);
         let excess = card.health.len().saturating_sub(MAX_HEALTH_READINGS);
         card.health.drain(..excess);
-        // Imports from the card as inserted belong to the card.
-        let key = card.id.clone();
-        for import in &mut self.imports {
-            if import.card_key.as_deref() == Some(seen.id.as_str()) {
-                import.card_key = Some(key.clone());
-            }
-        }
         into
     }
 
@@ -958,6 +1034,159 @@ mod tests {
             "insertions":1}],"cameras":[]}"#;
         let ledger: Ledger = serde_json::from_str(old).unwrap();
         assert_eq!(ledger.cards[0].sd_class, None);
+    }
+
+    fn sd(volume: &str, camera: Option<&str>) -> CardSighting {
+        CardSighting {
+            sd_class: Some("SDXC".into()),
+            capacity_bytes: Some(255_861_194_752),
+            media_bytes: Some(255_869_321_216),
+            camera_model: camera.map(str::to_owned),
+            ..bridged(volume)
+        }
+    }
+
+    #[test]
+    fn confirmed_sd_merge_keeps_both_imports_and_suggests_the_card_after_another_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ledger.json");
+        let mut ledger = Ledger::default();
+        let first = at("2026-11-20 00:08");
+        let last = at("2026-11-29 11:00");
+        // Older saved cards only have the camera in their import history.
+        for (volume, time) in [("OLD", first), ("CURRENT", last)] {
+            let mut known = sd(volume, None);
+            known.media_bytes = None;
+            ledger.record_card(known, time);
+            ledger.register_card(volume);
+            let mut import = import_from(volume);
+            import.started_at = time;
+            import.camera = Some("PP-101".into());
+            if volume == "OLD" {
+                import.card_key = None;
+            }
+            // A ledger written before per-card camera models existed.
+            ledger.imports.insert(0, import);
+        }
+        ledger.save(&path).unwrap();
+        let mut ledger = Ledger::load(&path).unwrap();
+        let candidate = &ledger.card_matches()["CURRENT"][0];
+        assert_eq!(candidate.card_key, "OLD");
+        assert_eq!(candidate.shared_cameras, ["PP-101"]);
+        assert!(candidate.same_capacity);
+        let mut expected = ledger.imports.clone();
+        for import in &mut expected {
+            import.card_key = Some("OLD".into());
+        }
+
+        ledger.merge_sd_cards("CURRENT", "OLD").unwrap();
+        ledger.save(&path).unwrap();
+        let mut ledger = Ledger::load(&path).unwrap();
+        assert_eq!(ledger.imports, expected);
+        assert_eq!(ledger.cards.len(), 1);
+        let merged = &ledger.cards[0];
+        assert_eq!(
+            (merged.id.as_str(), merged.current_volume_id()),
+            ("OLD", "CURRENT")
+        );
+        assert_eq!((merged.first_seen, merged.last_seen), (first, last));
+        assert_eq!((merged.insertions, merged.formats), (2, 1));
+        assert_eq!(
+            ledger.card_key_for_volume("CURRENT").as_deref(),
+            Some("OLD")
+        );
+        assert_eq!(
+            ledger.card_key(&sd("CURRENT", None)).as_deref(),
+            Some("OLD")
+        );
+
+        // Even after the import history has aged out, a fresh scan supplies a reason.
+        ledger.imports.clear();
+        ledger.record_card(
+            sd("REFORMATTED", Some("PP-101")),
+            last + chrono::Duration::days(1),
+        );
+        let candidates = ledger.card_matches();
+        assert_eq!(candidates["REFORMATTED"][0].shared_cameras, ["PP-101"]);
+        assert_eq!(ledger.cards.len(), 2);
+        assert!(!ledger.cards[0].registered);
+        ledger.merge_sd_cards("REFORMATTED", "OLD").unwrap();
+        assert_eq!(ledger.cards[0].formats, 2);
+        assert_eq!(ledger.cards[0].current_volume_id(), "REFORMATTED");
+        assert!(ledger.cards[0].registered);
+        // Old volume numbers can recur without taking the saved record's stable key.
+        let other = ledger
+            .record_card(sd("OLD", None), last + chrono::Duration::days(2))
+            .unwrap();
+        assert_ne!(other, "OLD");
+        assert_eq!(ledger.card_key_for_volume("OLD"), Some(other));
+    }
+
+    #[test]
+    fn choosing_the_newer_sd_record_keeps_its_current_volume_and_all_format_counts() {
+        let mut ledger = Ledger::default();
+        let old = at("2026-11-01 10:00");
+        let new = at("2026-11-20 10:00");
+        let mut known = sd("OLD", Some("Camera A"));
+        known.hardware_serial = Some("CARD-SN".into());
+        ledger.record_card(known, old);
+        ledger.register_card("sn:CARD-SN");
+        ledger.record_card(sd("NEW", Some("Camera B")), new);
+        ledger.register_card("NEW");
+        ledger.cards[0].formats = 2;
+        ledger.cards[1].formats = 3;
+        ledger.merge_sd_cards("sn:CARD-SN", "NEW").unwrap();
+        let card = &ledger.cards[0];
+        assert_eq!(card.current_volume_id(), "NEW");
+        assert_eq!(card.formats, 6);
+        assert_eq!(card.hardware_serial.as_deref(), Some("CARD-SN"));
+        assert_eq!(card.camera_models, ["Camera B", "Camera A"]);
+    }
+
+    #[test]
+    fn sd_suggestions_rank_camera_matches_and_reject_conflicting_hardware() {
+        let mut ledger = Ledger::default();
+        let time = at("2026-11-29 11:00");
+        for (vol, cam) in [
+            ("SAME-SIZE", "Other"),
+            ("SAME-CAMERA", "PP-101"),
+            ("NEW", "PP-101"),
+        ] {
+            ledger.record_card(sd(vol, Some(cam)), time);
+            if vol != "NEW" {
+                ledger.register_card(vol);
+            }
+        }
+        let matches = ledger.card_matches();
+        assert_eq!(matches["NEW"][0].card_key, "SAME-CAMERA");
+        assert_eq!(matches["NEW"][1].card_key, "SAME-SIZE");
+        assert!(matches["NEW"][1].shared_cameras.is_empty());
+        assert!(ledger.merge_sd_cards("NEW", "NEW").is_err());
+        assert!(ledger.merge_sd_cards("SAME-CAMERA", "NEW").is_err());
+        let cf = ledger.record_card(cfexpress("CF", "CFE"), time).unwrap();
+        ledger.register_card(&cf);
+        for (volume, mut sighting) in [
+            ("OTHER-SIZE", sd("OTHER-SIZE", Some("PP-101"))),
+            ("OTHER-CLASS", sd("OTHER-CLASS", Some("PP-101"))),
+        ] {
+            if volume == "OTHER-SIZE" {
+                sighting.media_bytes = Some(128_000_000_000);
+            } else {
+                sighting.sd_class = Some("SDHC".into());
+            }
+            ledger.record_card(sighting, time);
+            ledger.register_card(volume);
+        }
+        for incompatible in [cf.as_str(), "OTHER-SIZE", "OTHER-CLASS"] {
+            assert!(ledger.merge_sd_cards("NEW", incompatible).is_err());
+        }
+        for volume in ["NEW", "SAME-CAMERA"] {
+            let card = ledger.cards.iter_mut().find(|c| c.id == volume).unwrap();
+            card.hardware_serial = Some(volume.into());
+        }
+        let before = ledger.clone();
+        assert!(ledger.merge_sd_cards("NEW", "SAME-CAMERA").is_err());
+        assert_eq!(ledger, before);
     }
 
     #[test]

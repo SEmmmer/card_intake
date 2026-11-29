@@ -433,6 +433,10 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 #ownership-body label:has(input:checked) { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
 #ownership-body label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 #ownership-body input { margin: 0; accent-color: var(--accent); }
+#ownership-body .match-option { display: flex; margin: 8px 0 0; padding: 8px 10px; }
+.match-option small { display: block; font-weight: 400; color: var(--muted); }
+.card-match { margin: 8px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.card-match button { margin-top: 4px; }
 #ownership-error { margin: 0 22px 16px; }
 .nas-panel select { display: block; width: 100%; box-sizing: border-box; font: 500 14px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-bottom: 8px; }
 .nas-panel select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
@@ -775,6 +779,41 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     if (state.report && isNotMineCamera(state.report.camera)) { state.report.camera.shutter_count = null; state.report.camera.electronic_count = null; }
     renderCards(); renderCameras(); renderCardMeta(); renderCameraTag();
   }
+  function matchesFor(key) {
+    return ((state.ledger.card_matches || {})[key] || []).filter(function (m) {
+      return ledgerCard(m.card_key) && !isNotMineCard(m.card_key);
+    });
+  }
+  function savedCardLabel(card) {
+    return [card.name || card.model || card.sd_class || "Card", capLabel(card.capacity_bytes),
+      card.volume_id || card.id].filter(Boolean).join(" · ");
+  }
+  function matchReason(match) {
+    var reasons = [];
+    if (match.shared_cameras.length) reasons.push("Same camera model (" + match.shared_cameras.join(", ") + ")");
+    if (match.same_capacity) reasons.push(reasons.length ? "same capacity" : "Same capacity");
+    return reasons.join(" · ");
+  }
+  function cardMatchHint(card) {
+    var matches = matchesFor(card.id);
+    if (!matches.length) return "";
+    var first = matches[0], why = matchReason(first);
+    return '<div class="card-match">' + (why ? '<strong>Possible match</strong> · ' +
+      esc(savedCardLabel(ledgerCard(first.card_key))) + '<br>' + esc(why) + '<br>' : "") +
+      '<button type="button" class="btn-quiet" data-merge-card="' + esc(card.id) + '">Choose existing card…</button></div>';
+  }
+  function openCardMerge(key) {
+    var card = ledgerCard(key);
+    if (!card || !matchesFor(key).length) return;
+    showOwnership([{ kind: "card", key: key, label: savedCardLabel(card) }], null);
+  }
+  function mergeCards(source, target) {
+    return invoke("merge_cards", { sourceKey: source, targetKey: target }).then(function (ledger) {
+      state.ledger = ledger;
+      if (state.report && state.report.card_key === source) state.report.card_key = target;
+      renderCards(); renderCardMeta(); renderHistory();
+    });
+  }
   function beforeImport(proceed) {
     var r = state.report, rec = ledgerCard(r.card_key), rows = [];
     if ((!rec || rec.registered === false) && !isNotMineCard(r.card_key)) {
@@ -784,10 +823,24 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       rows.push({ kind: "camera", camera: r.camera, label: [r.camera.model, r.camera.serial || r.camera.internal_serial].filter(Boolean).join(" · ") });
     }
     if (!rows.length) { proceed(); return; }
-    state.ownership = { rows: rows, proceed: proceed };
+    showOwnership(rows, proceed);
+  }
+  function showOwnership(rows, proceed) {
+    state.ownership = { rows: rows, proceed: proceed, trigger: document.activeElement };
+    $("#ownership-title").textContent = proceed ? "Before importing" : "Merge card records";
+    $("#ownership-import").textContent = proceed ? "Import" : "Merge records";
     $("#ownership-body").innerHTML = rows.map(function (row, i) {
-      return '<fieldset><legend>This ' + row.kind + " isn't in My " + (row.kind === "card" ? "Cards" : "Cameras") + '</legend><p>' + esc(row.label) + '</p>' +
-        '<label><input type="radio" name="owner-' + i + '" value="register"> Register</label> <label><input type="radio" name="owner-' + i + '" value="not-mine"> Not mine</label></fieldset>';
+      var title = proceed ? "This " + row.kind + " isn't in My " + (row.kind === "card" ? "Cards" : "Cameras") : "Merge this record into a saved card";
+      var matches = row.kind === "card" ? matchesFor(row.key) : [];
+      var choices = matches.map(function (m) {
+        var card = ledgerCard(m.card_key), why = matchReason(m);
+        return '<label class="match-option"><input type="radio" name="owner-' + i + '" value="merge" data-target="' + esc(card.id) + '"><span>' +
+          (why ? '<strong>Possible match</strong> · ' : "") + esc(savedCardLabel(card)) +
+          '<small>' + esc([why, "Last seen " + whenLabel(card.last_seen)].filter(Boolean).join(" · ")) + '</small></span></label>';
+      }).join("");
+      return '<fieldset><legend>' + esc(title) + '</legend><p>' + esc(row.label) + '</p>' +
+        (proceed ? '<label><input type="radio" name="owner-' + i + '" value="register"> ' + (choices ? "Register as new" : "Register") + '</label> <label><input type="radio" name="owner-' + i + '" value="not-mine"> Not mine</label>' : "") +
+        (choices ? '<div class="card-match">Choose a saved card to keep both import histories together.</div>' + choices : "") + '</fieldset>';
     }).join("");
     $("#ownership-error").hidden = true;
     $("#ownership-import").disabled = true;
@@ -801,8 +854,10 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   }
   function cancelOwnership() {
     if (!state.ownership || state.ownership.busy) return;
+    var trigger = state.ownership.trigger;
     state.ownership = null; $("#ownership-dialog").hidden = true; updateSummary();
-    if ($("#start")) $("#start").focus();
+    if (trigger && trigger.isConnected) trigger.focus();
+    else if ($("#start")) $("#start").focus();
   }
   function confirmOwnership() {
     var dialog = state.ownership;
@@ -812,18 +867,22 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     $("#ownership-body").querySelectorAll("input").forEach(function (input) { input.disabled = true; });
     var work = Promise.resolve();
     dialog.rows.forEach(function (row, i) {
-      var choice = $("input[name='owner-" + i + "']:checked").value;
+      if (row.done) return;
+      var input = $("input[name='owner-" + i + "']:checked"), choice = input.value;
       work = work.then(function () {
+        if (choice === "merge") return mergeCards(row.key, input.dataset.target);
         var register = choice === "register", args = row.kind === "card" ? { cardKey: row.key } : cameraArgs(row.camera);
         return invoke(register ? "register_" + row.kind : "mark_not_mine_" + row.kind, args).then(function (res) {
           if (!register) applyNotMine(res);
           else if (row.kind === "camera") applyCameras(res);
           else { state.ledger = res; renderCards(); renderCardMeta(); }
         });
-      });
+      }).then(function () { row.done = true; input.closest("fieldset").disabled = true; });
     });
     work.then(function () {
-      state.ownership = null; $("#ownership-dialog").hidden = true; dialog.proceed();
+      state.ownership = null; $("#ownership-dialog").hidden = true; updateSummary();
+      if (dialog.proceed) dialog.proceed();
+      else toast("Merged the card records and kept their import histories.");
     }).catch(function (error) {
       dialog.busy = false;
       $("#ownership-error").textContent = String(error); $("#ownership-error").hidden = false;
@@ -1642,9 +1701,11 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       : "First seen " + whenLabel(rec.first_seen) + " · not imported by this app yet";
     if (rec.registered !== false) { el.textContent = meta; return; }
     el.innerHTML = '<span class="chip new">New Card</span> ' + esc(meta) +
-      '<div class="register"><button type="button" class="btn-small" id="desk-register-card">Register to My Cards</button></div>';
+      '<div class="register"><button type="button" class="btn-small" id="desk-register-card">Register to My Cards</button></div>' + cardMatchHint(rec);
     var button = $("#desk-register-card");
     button.addEventListener("click", function () { registerCard(rec.id, button); });
+    var merge = el.querySelector("[data-merge-card]");
+    if (merge) merge.addEventListener("click", function () { openCardMerge(rec.id); });
   }
 
   // The camera that shot the card's newest photo, and Register when it's new.
@@ -2737,6 +2798,9 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     box.querySelectorAll("[data-register-card]").forEach(function (b) {
       b.addEventListener("click", function () { registerCard(b.dataset.registerCard, b); });
     });
+    box.querySelectorAll("[data-merge-card]").forEach(function (b) {
+      b.addEventListener("click", function () { openCardMerge(b.dataset.mergeCard); });
+    });
     box.querySelectorAll("[data-remove-card]").forEach(function (b) {
       b.addEventListener("click", function () { removeCard(b.dataset.removeCard, b); });
     });
@@ -2756,7 +2820,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       (last ? healthStatus(last.health)
         : inReader && state.report.volume.health ? healthChip(state.report.volume.health)
         : '<span class="chip">No wear data</span>');
-    var sub = [cardType(c), capLabel(c.capacity_bytes), c.filesystem, inReader ? null : "last seen " + whenLabel(c.last_seen)]
+    var sub = [cardType(c), capLabel(c.capacity_bytes), c.filesystem, c.sd_class ? c.volume_id || c.id : null, inReader ? null : "last seen " + whenLabel(c.last_seen)]
       .filter(Boolean).join(" · ");
     var facts;
     if (last) {
@@ -2768,15 +2832,16 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       var imports = cardImports(c);
       var bytes = imports.reduce(function (sum, r) { return sum + r.completed_bytes; }, 0);
       facts = fact("Imports", fmt(imports.length)) + fact("Imported", bytesLabel(bytes)) +
-        fact("Formats seen", c.hardware_serial ? fmt(c.formats) : null) + fact("Insertions", fmt(c.insertions));
+        fact("Formats seen", c.hardware_serial || c.formats ? fmt(c.formats) : null) + fact("Insertions", fmt(c.insertions));
     }
     var key = "card:" + c.id, folded = !fresh && !!state.folded[key];
     var head = '<div class="item-head"><span class="item-title">' + (fresh ? "" : foldButton(key)) + '<span class="item-name">' + esc(name) + serial + '</span></span>' +
       '<span class="item-tools"><span class="chips">' + chips + '</span>' +
+      (!fresh && matchesFor(c.id).length ? '<button type="button" class="btn-quiet" data-merge-card="' + esc(c.id) + '">Merge…</button>' : "") +
       (fresh ? "" : '<button type="button" class="btn-quiet danger" data-remove-card="' + esc(c.id) + '" title="Removes this card from this computer. Its import history stays.">Remove</button>') + '</span></div>';
     if (folded) return '<article class="item folded">' + head + '</article>';
     return '<article class="item' + (fresh ? " new" : "") + '">' + head +
-      (fresh ? '<div class="register"><button type="button" class="btn-small" data-register-card="' + esc(c.id) + '">Register to My Cards</button></div>' : "") +
+      (fresh ? '<div class="register"><button type="button" class="btn-small" data-register-card="' + esc(c.id) + '">Register to My Cards</button></div>' + cardMatchHint(c) : "") +
       (sub ? '<div class="item-sub">' + esc(sub) + '</div>' : "") + '<dl class="facts">' + facts + '</dl></article>';
   }
 
