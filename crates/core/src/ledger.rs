@@ -1053,6 +1053,7 @@ mod tests {
         let mut ledger = Ledger::default();
         let first = at("2026-11-20 00:08");
         let last = at("2026-11-29 11:00");
+        let measured_seconds = 0.0000128_f64.next_up();
         // Older saved cards only have the camera in their import history.
         for (volume, time) in [("OLD", first), ("CURRENT", last)] {
             let mut known = sd(volume, None);
@@ -1061,6 +1062,7 @@ mod tests {
             ledger.register_card(volume);
             let mut import = import_from(volume);
             import.started_at = time;
+            import.timings.nas_sidecar_seconds = measured_seconds;
             import.camera = Some("PP-101".into());
             if volume == "OLD" {
                 import.card_key = None;
@@ -1070,6 +1072,10 @@ mod tests {
         }
         ledger.save(&path).unwrap();
         let mut ledger = Ledger::load(&path).unwrap();
+        assert_eq!(
+            ledger.imports[0].timings.nas_sidecar_seconds,
+            measured_seconds
+        );
         let candidate = &ledger.card_matches()["CURRENT"][0];
         assert_eq!(candidate.card_key, "OLD");
         assert_eq!(candidate.shared_cameras, ["PP-101"]);
