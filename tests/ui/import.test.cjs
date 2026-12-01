@@ -308,6 +308,7 @@ test('profile restore binds the card, original path and version, and confirms a 
 
 test('profiles open the latest cached slot, page and filter entries, compare and save a checked mapping', async t => {
   const slots = [{key:'new',modified:'2026-12-01',size:100},{key:'old',modified:'2026-11-30',size:90}];
+  const usbTest = 'USB test in still-photo A mode · ILCE-7RM6 firmware 1.01 · 2026-12-01 · PTP 0xD287';
   let saved;
   const a = await app(t,true,{
     currentProfiles:slots,
@@ -315,20 +316,32 @@ test('profiles open the latest cached slot, page and filter entries, compare and
       profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',model:'Test',fields:[['CAMSET header version','1.00']]},
       path:'current/' + key,mapping_path:'profile/mapping.json',digest:'current-digest',layout:'known-layout',raw_pages:0,section,
       sections:[{name:'Global',count:33},{name:'Memory 1',count:1}],total:34,
-      highlights:[{status:'confirmed',fields:[['ISO sensitivity','Auto']],source:'USB test'}],
+      highlights:[{status:'confirmed',fields:[['ISO sensitivity','Auto']],source:usbTest}],
       rows:Array.from({length:section ? 1 : 33},(_,i)=>({id:'0x' + (1000+i).toString(16),offset:100+i,raw:'01',size:1,count:1,preview:'1',
-        fields:saved && i===32 ? [[saved.name,saved.value]] : [],source:saved && i===32 ? 'Local mapping':'',
-        status:saved && i===32 ? 'confirmed' : !section && i===0 ? 'inferred' : 'unknown'}))
+        fields:saved && i===32 ? [[saved.name,saved.value]] : i===0 ? [['Color temperature','5000 K']] : i===1 ? [['ISO sensitivity','Auto']] : [],
+        source:saved && i===32 ? 'Local mapping' : i===1 ? usbTest : '',
+        status:saved && i===32 ? 'confirmed' : i===0 ? 'inferred' : i===1 ? 'confirmed' : 'unknown'}))
     }),
     confirmMapping:async confirmation=>{saved=confirmation;},
     compareProfiles:async ()=>({counts:[1,0],previous:{132:'00'}})
   });
   a.$('#tab-profiles').click(); await settle();
   assert.deepEqual(a.last('read_current_profile'),{key:'new',section:0});
+  assert.equal(a.$('#profile-overview .prof-highlight').textContent,'ISO sensitivityAuto');
+  assert.equal(a.$('#profile-raw-count').hidden,true);
   const statusFilter=a.$('#profile-status');
+  statusFilter.value='known'; statusFilter.dispatchEvent(new a.window.Event('change'));
+  const measured=a.$('.prof-row');
+  assert.equal(measured.querySelector('summary').textContent,'ISO sensitivityAuto');
+  measured.open=true; measured.dispatchEvent(new a.window.Event('toggle'));
+  const technical=Array.from(measured.querySelectorAll('details')).find(el=>el.querySelector('summary').textContent==='Technical details');
+  assert.equal(technical.open,false);
+  assert.ok(technical.textContent.includes('Confirmed on camera · ' + usbTest));
+  assert.ok(technical.textContent.includes('0x3e9'));
   statusFilter.value='inferred'; statusFilter.dispatchEvent(new a.window.Event('change'));
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,1);
-  assert.match(a.$('#profile-rows').textContent,/Inferred from scale/);
+  assert.equal(statusFilter.selectedOptions[0].textContent,'Inferred from scale (1)');
+  assert.equal(a.$('.prof-row summary').textContent,'Color temperature5000 K');
   statusFilter.value='all'; statusFilter.dispatchEvent(new a.window.Event('change'));
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,30);
   a.$('#profile-next').click(); assert.equal(a.window.document.querySelectorAll('.prof-row').length,3);
@@ -342,7 +355,7 @@ test('profiles open the latest cached slot, page and filter entries, compare and
   form.elements.setting.value='My <setting>'; form.elements.observed.value='On';
   form.dispatchEvent(new a.window.Event('submit',{bubbles:true,cancelable:true})); await settle();
   assert.deepEqual(plain(saved),{key:'new',digest:'current-digest',section:0,offset:132,name:'My <setting>',value:'On'});
-  assert.match(a.$('#profile-rows').textContent,/Confirmed on camera/);
+  assert.equal(a.$('.prof-row summary').textContent,'My <setting>On');
   assert.equal(a.$('#profile-rows setting'),null);
   a.type('#profile-search','no such menu'); assert.match(a.$('#profile-rows').textContent,/No entries match/);
   a.$('#profile-section').value='1';a.$('#profile-section').dispatchEvent(new a.window.Event('change'));await settle();
@@ -376,6 +389,7 @@ test('memory differences show each value with its sections and keep the global v
   assert.deepEqual(a.last('read_current_profile'),{key:'body',section:1});
   assert.match(a.$('#profile-overview').textContent,/Still MR1 · BirdsSaved exposureF8/);
   assert.match(a.$('#profile-overview').textContent,/Settings matching global encodings \(1\)Drive modeSingle/);
+  assert.deepEqual(Array.from(a.window.document.querySelectorAll('#profile-overview .prof-highlight'), el=>el.textContent),['Saved exposureF8','Drive modeSingle']);
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,1);
   const row=a.$('.prof-row'); row.open=true; row.dispatchEvent(new a.window.Event('toggle'));
   assert.match(row.textContent,/α1 II record 0x17/);

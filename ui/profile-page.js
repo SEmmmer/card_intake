@@ -6,6 +6,7 @@ window.mountIntakePages = function (api) {
   const pages = ["intake", "imports", "profiles"];
   const labels = { documented: "Documented", confirmed: "Confirmed on camera", inferred: "Inferred from scale",
     profile_inference: "Inferred from profiles", global_match: "Matches global encoding", reference: "Other-layout reference", linked: "Linked record", candidate: "Needs confirmation", unknown: "Unmapped" };
+  const statusOptions = Array.from($("profile-status").options, option => [option, option.textContent]);
   const perPage = 30;
   const scrollPositions = {};
   let active, files = [], key = "", view = null, page = 0, revision = 0, dirty = true;
@@ -205,8 +206,7 @@ window.mountIntakePages = function (api) {
     if (view.digest) paths.push(["SHA-256",view.digest]);
     if (view.layout) paths.push(["Layout fingerprint",view.layout],["Local mapping",view.mapping_path]);
     const highlights = entries => entries.map(h => h.fields.map(([name,value]) =>
-      '<div class="prof-highlight"><h5>' + esc(name) + '</h5><div class="prof-value">' + esc(value) +
-      '</div><small class="muted">' + esc(labels[h.status]) + ' · ' + sourceText(h.source) + '</small></div>').join("")).join("");
+      '<div class="prof-highlight"><h5>' + esc(name) + '</h5><div class="prof-value">' + esc(value) + '</div></div>').join("")).join("");
     const grid = entries => '<div class="prof-highlights">' + highlights(entries) + '</div>';
     const saved = view.memory_highlights || [];
     const savedNames = new Set(saved.flatMap(entry => entry.fields.map(([name]) => name)));
@@ -259,9 +259,7 @@ window.mountIntakePages = function (api) {
       $("profile-section").value = view.section;
     }
   }
-  function match(row, query, status) {
-    if (status === "known" && row.status !== "documented" && row.status !== "confirmed") return false;
-    if (status !== "all" && status !== "known" && status !== row.status) return false;
+  function matchesSearch(row, query) {
     if (!query) return true;
     return [row.id,row.id.replace(/^0x0+/,"0x"),row.preview,row.raw,...row.fields.flat()].some(s => String(s).toLowerCase().includes(query));
   }
@@ -274,20 +272,26 @@ window.mountIntakePages = function (api) {
     view.rows.forEach((r,i) => {
       if (difference && !Object.hasOwn(difference.previous,r.offset)) return;
       if (varying && !r.memory_values?.length) return;
-      counts[r.status]++; if (match(r,query,status)) filtered.push(i);
+      if (!matchesSearch(r,query)) return;
+      counts[r.status]++;
+      if (status === "all" || status === r.status || (status === "known" && ["documented","confirmed"].includes(r.status))) filtered.push(i);
     });
-    const text = view.raw_pages ? "Raw page " + fmt(view.section+1) + " of " + fmt(view.raw_pages)
-      : Object.keys(counts).filter(k => counts[k]).map(k => fmt(counts[k]) + " " + labels[k].toLowerCase()).join(" · ");
-    $("profile-counts").textContent = text;
+    for (const [option,label] of statusOptions) {
+      const count = option.value === "known" ? counts.documented + counts.confirmed : counts[option.value];
+      option.textContent = !view.raw_pages && count !== undefined ? label + " (" + fmt(count) + ")" : label;
+    }
+    $("profile-raw-count").hidden = !view.raw_pages;
+    $("profile-raw-count").textContent = view.raw_pages ? "Raw page " + fmt(view.section+1) + " of " + fmt(view.raw_pages) : "";
     page = Math.max(0,Math.min(page,Math.ceil(filtered.length/perPage)-1));
     const start = page*perPage, end = Math.min(start+perPage,filtered.length);
     $("profile-rows").innerHTML = filtered.slice(start,end).map(i => {
       const r=view.rows[i], first=r.fields[0];
       const name=first ? first[0] + (r.fields.length>1 ? " (+" + (r.fields.length-1) + ")" : "") : view.raw_pages ? "Raw bytes" : "Unmapped record";
       const value=first ? first[1].split("\n")[0] : r.preview || r.raw.slice(0,16);
-      return '<details class="prof-row" data-row="' + i + '"><summary><code>' + esc(r.id) + '</code><strong>' + esc(name) +
-        '</strong><span>' + esc(value) + '</span><span class="prof-status ' + r.status + '">' + (view.raw_pages ? "" : esc(labels[r.status])) +
-        '</span></summary><div class="prof-row-body"></div></details>';
+      const id = first ? "" : ' <code>' + esc(r.id) + '</code>';
+      const pending = r.status === "candidate" ? ' <small class="muted">' + labels.candidate + '</small>' : "";
+      return '<details class="prof-row" data-row="' + i + '"><summary><strong>' + esc(name) + id +
+        '</strong><span>' + esc(value) + pending + '</span></summary><div class="prof-row-body"></div></details>';
     }).join("") || '<p class="muted">No entries match these filters in this section.</p>';
     document.querySelectorAll("#profile-rows .prof-row").forEach(el => el.addEventListener("toggle", () => {
       if (el.open && !el.lastElementChild.hasChildNodes()) renderEntry(el.lastElementChild,view.rows[Number(el.dataset.row)]);
@@ -297,11 +301,12 @@ window.mountIntakePages = function (api) {
     $("profile-next").disabled = end>=filtered.length;
   }
   function renderEntry(container,row) {
-    const meta = "Offset 0x" + row.offset.toString(16).toUpperCase() + " · " + row.count + " × " + row.size + " bytes";
+    const meta = row.id + " · Offset 0x" + row.offset.toString(16).toUpperCase() + " · " + row.count + " × " + row.size + " bytes";
     const bound = { key, digest:view.digest, section:view.section, offset:row.offset };
     const data = row.fields.map(([name,value]) => '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + '</div></div>').join("");
     const reference = row.reference_id ? ' · α1 II record ' + esc(row.reference_id) : '';
-    const source = row.source ? '<p class="prof-meta">Mapping · ' + sourceText(row.source) + reference + '</p>' : '';
+    const mapping = view.raw_pages ? "" : '<p class="prof-meta">' + esc(labels[row.status]) +
+      (row.source ? ' · ' + sourceText(row.source) : '') + reference + '</p>';
     const canConfirm = !view.raw_pages && (["unknown","candidate","inferred","profile_inference","global_match","reference","linked"].includes(row.status) || row.source === "Local mapping");
     const memory = row.memory_values?.length ? '<details open><summary>Values across memory sections</summary><dl class="prof-paths">' +
       pairs(row.memory_values.map(v => [v.sections.map(i => view.sections[i].name).join(", "), v.raw || "(empty)"])) + '</dl></details>' : '';
@@ -331,9 +336,9 @@ window.mountIntakePages = function (api) {
         if (strings.length) interpreted += '<details><summary>Printable text and byte offsets</summary><pre class="prof-hex">' + esc(strings.join("\n")) + '</pre></details>';
       }
     }
-    container.innerHTML = '<p class="prof-meta">' + esc(meta) + '</p>' + data + source + memory + interpreted +
-      previous +
+    container.innerHTML = data + memory + previous +
       '<details' + (view.raw_pages || row.status === "unknown" ? ' open' : '') + '><summary>Raw bytes</summary><pre class="prof-hex">' + esc(bytes.join(" ")) + '</pre></details>' +
+      '<details><summary>Technical details</summary><p class="prof-meta">' + esc(meta) + '</p>' + mapping + interpreted + '</details>' +
       (canConfirm ? '<p>Which menu setting and value does the camera show for this entry?</p><form class="prof-edit">' +
       '<label>Camera menu setting<input name="setting" required maxlength="240"></label><label>Value on camera<input name="observed" required maxlength="1024"></label>' +
       '<button class="btn-small" type="submit">Confirm mapping</button><span role="status"></span></form>' : '');

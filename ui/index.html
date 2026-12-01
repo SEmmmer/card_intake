@@ -412,14 +412,13 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .prof-highlight { border-left: 2px solid var(--line); padding-left: 12px; }
 .prof-value { white-space: pre-line; overflow-wrap: anywhere; }
 .prof-browser summary, .prof-card details > summary { cursor: pointer; }
-#profile-counts { font-size: 13px; margin: 14px 0 7px; }
+#profile-raw-count { font-size: 13px; margin: 14px 0 0; }
+#profile-rows { margin-top: 12px; }
 .prof-row { border-top: 1px solid var(--line); }
-.prof-row > summary { display: grid; align-items: baseline; grid-template-columns: 76px minmax(135px,1.4fr) minmax(90px,1fr) minmax(105px,auto); gap: 10px; padding: 8px 0; font-size: 14px; }
-.prof-row > summary code, .prof-meta { color: var(--muted); font-size: 12px; }
-.prof-row > summary code:before { content: "▸ "; }.prof-row[open] > summary code:before { content: "▾ "; }
-.prof-row > summary span { overflow-wrap: anywhere; }
-.prof-status { font-size: 12px; justify-self: end; }
-.prof-status.confirmed, .prof-status.documented { color: var(--ok); }
+.prof-row > summary { display: grid; align-items: baseline; grid-template-columns: .75em minmax(0,1.4fr) minmax(0,1fr); gap: 10px; padding: 8px 0; font-size: 14px; overflow-wrap: anywhere; }
+.prof-row > summary::before { content: "▸"; color: var(--muted); }
+.prof-row[open] > summary::before { content: "▾"; }
+.prof-row > summary code, .prof-meta { color: var(--muted); font-weight: normal; font-size: 12px; }
 .prof-row-body { padding: 0 0 13px 12px; border-left: 2px solid var(--line); margin: 0 0 8px 4px; }
 .prof-row-body p { margin: 3px 0 8px; }
 .prof-hex { max-height: 10em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--font-mono); }
@@ -427,8 +426,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .prof-edit label { flex: 1 1 180px; }.prof-edit [role=status] { flex-basis: 100%; }
 @media (max-width: 620px) {
   .topbar .page-nav { gap: 12px; }.page-nav button { font-size: 14px; }
-  .prof-row > summary { grid-template-columns: 66px minmax(0,1fr); gap: 2px 8px; }
-  .prof-row > summary .prof-status { justify-self: start; }
+  .prof-row > summary { grid-template-columns: .75em minmax(0,1fr); gap: 2px 8px; }
+  .prof-row > summary > span { grid-column: 2; }
 }
 </style>
 <style>
@@ -674,9 +673,9 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
           </select></label>
           <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>
         </div>
-        <div id="profile-counts" class="muted" aria-live="polite"></div>
+        <div id="profile-raw-count" class="muted" hidden></div>
         <div id="profile-rows"></div>
-        <div class="prof-paging"><button type="button" class="btn-quiet" id="profile-prev">Previous</button><span id="profile-range"></span><button type="button" class="btn-quiet" id="profile-next">Next</button></div>
+        <div class="prof-paging"><button type="button" class="btn-quiet" id="profile-prev">Previous</button><span id="profile-range" aria-live="polite"></span><button type="button" class="btn-quiet" id="profile-next">Next</button></div>
       </section>
     </div>
   </section>
