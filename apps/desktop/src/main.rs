@@ -211,6 +211,7 @@ struct CardReport {
     camera: Option<CameraSummary>,
     /// What the card's `INFO\WIFI_INF.TXT` gave, without the password.
     wifi: Option<camera_wifi::CardWifi>,
+    profiles: Vec<card_intake_core::profiles::Profile>,
     scan_ms: u128,
 }
 
@@ -847,6 +848,11 @@ fn build_report(
     let started = Instant::now();
     let files = scan::scan_card(root).map_err(|e| format!("Couldn't read the card: {e}"))?;
     scan::check_content(&files)?;
+    let profiles = card_intake_core::profiles::on_card(root)?;
+    let mut groups = grouping::group_by_date(&files);
+    if groups.is_empty() {
+        groups.extend(card_intake_core::profiles::settings_only_shoot(&profiles));
+    }
 
     let photos = files.iter().filter(|f| f.kind == MediaKind::Photo);
     let videos = files.iter().filter(|f| f.kind == MediaKind::Video);
@@ -876,7 +882,8 @@ fn build_report(
             sidecar: count(TimeSource::Sidecar),
             file_time: count(TimeSource::FileTime),
         },
-        groups: grouping::group_by_date(&files),
+        groups,
+        profiles,
         destinations: nas
             .map(|n| destinations::find(n, &files))
             .unwrap_or_default(),
@@ -1484,6 +1491,8 @@ mod tests {
             verify: true,
             workers: 1,
             camera: None,
+            camera_serial: None,
+            profile_cache: None,
             offline: true,
             backup_drives: Vec::new(),
             skip: Vec::new(),

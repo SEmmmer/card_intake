@@ -14,7 +14,7 @@ pub struct CardVolume {
     pub has_sony_video: bool,
 }
 
-pub fn camera_card(root: &Path) -> Option<CardVolume> {
+pub(crate) fn media_card(root: &Path) -> Option<CardVolume> {
     let has_sony_video =
         root.join("M4ROOT/CLIP").is_dir() || root.join("PRIVATE/M4ROOT/CLIP").is_dir();
     if !root.join("DCIM").is_dir() && !has_sony_video {
@@ -23,6 +23,15 @@ pub fn camera_card(root: &Path) -> Option<CardVolume> {
     Some(CardVolume {
         root: root.to_path_buf(),
         has_sony_video,
+    })
+}
+
+pub fn camera_card(root: &Path) -> Option<CardVolume> {
+    media_card(root).or_else(|| {
+        crate::profiles::has_profiles(root).then(|| CardVolume {
+            root: root.to_owned(),
+            has_sony_video: false,
+        })
     })
 }
 

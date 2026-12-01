@@ -337,6 +337,11 @@ pub async fn send_to_nas(
             saved.offline_root = Some(folder.clone());
             saved.nas_root = nas.clone();
             saved.sent = Some(sent.clone());
+            for profile in &mut saved.profiles {
+                if profile.backup.status == card_intake_core::profiles::Status::Staged && let Some(backup) = result.profile_backups.get(&profile.backup.path) {
+                    profile.backup = backup.clone();
+                }
+            }
             saved.status = ImportStatus::Complete;
             saved.error = None;
             saved.verified_files = saved.total_files;

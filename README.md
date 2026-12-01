@@ -27,6 +27,8 @@ Built for this workflow: Sony ARW → NAS over 10 GbE → Lightroom Classic (+ D
         4k30\                     clips by spec, each with its Sony XML and proxy
         8k30\, 4k60\, 1080p60\    ...
         4k120-30\                 slow motion: shot at 120 fps, saved at 30
+      profile\
+        <SHA-256>\CAMSET01.DAT    a new camera settings version, under its original name
       topix\                     Lightroom JPEGs (choose any export folder names)
       final\                     PixCake JPEGs
       .card-intake-delivered.json the names Deliver gave each photo, and when
@@ -56,6 +58,16 @@ Lightroom Classic can't open catalogs on a network drive, so a catalog stays on 
 - **Eject.** **Eject the card when done** needs file checks on. **Eject** beside the card's name works at any time, and leaves a card alone if a different one is in the drive by then. On macOS it only asks you to eject the card yourself.
 - Unselected shoots, excluded videos, clip thumbnails, `MEDIAPRO.XML`, LUTs and unrelated files are not imported.
 - Only one import, delivery, backup or Send job runs at a time.
+
+### Camera profiles
+
+Card Intake automatically backs up Sony saved camera settings (including custom names in `CAMSET`), Sony memory recall files (`CAMPROnn.DAT`) and Nikon menu settings (`NCSETxxx.BIN`). Expand **Camera profiles** on the inserted card, in the import result or in **Recent imports** to see the original card path, available fields and, after import, the copy locations.
+
+On Windows, the latest file for each settings slot is under `%LOCALAPPDATA%\io.github.semmmer.cardintake\profile\current`. Profiles are grouped by model and by body serial when available. New contents are stored under `profile` beside `video` in the latest selected shoot. The shared index under `.card-intake/profile-index` lets another computer or a later shoot find the same backup. The app compares the actual bytes before skipping it. A changed file keeps its original name in a new version folder. To use a backup in the camera, copy the original file to the card path shown in the app.
+
+Offline imports keep the version that was on the card with the shoot. **Send to NAS** checks that version even if the local `current` has changed. A card containing only settings uses the modification date of its most recent settings file for the destination.
+
+Sony CAMSET previews can include the model and save time. The α7R VI preview also reads firmware, video system and named stills memories MR1–MR10. The α1 II on firmware 4.00 can show shutter type, SteadyShot and metering mode. Legacy α7R IV and α9 II files can show the saved filename and photo filename prefix. Nikon Z 9 and Z f menu files report their embedded model and version. Recognized files are backed up in full even when their menu values are unavailable.
 
 ### A camera that sends photos over FTP
 

@@ -39,6 +39,7 @@ async function app(t, network = true, options = {}) {
     drive: options.drive || { bus: 'USB', product: 'MRW-G3', card_serial: null },
     health: options.health || null,
     details: options.details || {},
+    profiles: options.profiles || [],
     card_key: options.cardKey || 'CARD-ID',
     photos: 2, photo_bytes: 200, videos: 1, video_bytes: 100,
     camera: options.camera || { model: 'ILCE-7RM6', serial: '03506694', shutter_count: 894 },
@@ -189,6 +190,31 @@ const existing = [{
   folders: [{ name: '2026-11-06_夜景', title: '夜景', photos: 1, videos: 1, bytes: 200 }],
   photos_on_nas: 1, videos_on_nas: 1, photo_bytes_on_nas: 100, video_bytes_on_nas: 100
 }];
+
+test('camera profiles show decoded fields, current and the verified NAS location after ejection', async t => {
+  const profile = { source: 'SONY/SETTING/7RM6/CAMSET/BIRDS.DAT', kind: 'Sony camera settings',
+    model: 'ILCE-7RM6', size: 12345, fields: [['MR1', 'Birds <flight>']] };
+  const a = await app(t, true, { profiles: [profile] });
+  assert.match(a.$('.profile-list').textContent, /MR1 · Birds <flight>/);
+  assert.equal(a.$('.profile-list flight'), null);
+  a.$('#start').click();
+  assert.equal(a.fixture.request.camera_serial, '03506694');
+  const saved = { profile, current: 'C:/cache/profile/current/BIRDS.DAT',
+    backup: { path: '2026/2026-11-06_Tokyo/profile/version/BIRDS.DAT', status: 'unchanged' } };
+  a.fixture.finish(result({ profiles: [saved], ejected: true }));
+  await settle();
+  assert.match(a.$('#done .profile-list').textContent, /Already backed up on NAS/);
+  assert.match(a.$('#history .profile-list').textContent, /current\/BIRDS.DAT/);
+});
+
+test('a profile-only shoot can start an import', async t => {
+  const a = await app(t, true, { profiles: [{ source: 'NCSET010.BIN', kind: 'Nikon menu settings', size: 3500 }],
+    groups: [{...cardDay('2026-11-06'), photos: 0, photo_bytes: 0, videos: 0, video_bytes: 0}] });
+  assert.equal(a.$('#start').disabled, false);
+  assert.match(a.$('#summary').textContent, /camera profiles/);
+  a.$('#start').click();
+  assert.equal(a.fixture.request.shoots[0].date, '2026-11-06');
+});
 
 test('Deliver has its own button beside Finish/Reopen and works with open and uncreated catalogs', async t => {
   for (const state of ['open','local','nas','none']) {

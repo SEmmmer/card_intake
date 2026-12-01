@@ -88,7 +88,9 @@ pub fn validate_with(path: &Path, facts: &DiskFacts) -> Result<(), String> {
     if volumes::camera_card(&facts.root).is_some()
         || parent
             .ancestors()
-            .any(|p| volumes::camera_card(p).is_some())
+            // The volume root was checked above, including profile-only cards.
+            // Don't enumerate every ancestor of the offline folder for every photo.
+            .any(|p| volumes::media_card(p).is_some())
     {
         return Err("The offline folder can't be on a camera card.".into());
     }

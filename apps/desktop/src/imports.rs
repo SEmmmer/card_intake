@@ -195,6 +195,8 @@ pub struct StartImport {
     #[serde(default)]
     camera: Option<String>,
     #[serde(default)]
+    camera_serial: Option<String>,
+    #[serde(default)]
     offline: bool,
     #[serde(default)]
     also_backup: bool,
@@ -347,6 +349,8 @@ fn core_request(request: StartImport, state: &AppState) -> Result<PendingImport,
             verify: request.verify,
             workers: 0,
             camera: request.camera,
+            camera_serial: request.camera_serial,
+            profile_cache: None,
             skip: Vec::new(),
         },
     })
@@ -390,6 +394,7 @@ async fn run_import(
 ) -> Result<ImportResult, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let PendingImport { mut request, eject, ftp } = job;
+        request.profile_cache = Some(app.state::<AppState>().local_data.join("profile"));
         let mut last = Instant::now();
         let mut phase = "";
         let exiftool = app.state::<AppState>().exiftool.clone();
@@ -406,7 +411,11 @@ async fn run_import(
         let (ftp_plan, mut ftp_warnings) = plan_ftp(&request, ftp.as_ref(), &active.cancel, &mut report);
         if let Some(plan) = &ftp_plan { request.skip.clone_from(&plan.skip); }
         let nothing_left = ftp_plan.as_ref().is_some_and(|p| p.left_on_card == 0) && !active.cancel.load(Ordering::Relaxed);
-        let mut result = if nothing_left { import::nothing_to_copy(&request) } else { import::import_card_with_recovery(&request, exiftool.as_deref(), &active.cancel, |snapshot| {
+        if nothing_left && let Some(nas) = request.relay_to.take() {
+            request.nas_root = nas;
+            request.offline = false;
+        }
+        let mut result = import::import_card_with_recovery(&request, exiftool.as_deref(), &active.cancel, |snapshot| {
             // Insertion may still be reading shutter counts or health. Wait for
             // those readers too, then prevent any new card reads during upload.
             let waiting = Instant::now();
@@ -419,7 +428,7 @@ async fn run_import(
             *active.control.ready.lock().map_err(|e| e.to_string())? = Some(snapshot.clone());
             active.control.card_done.store(true, Ordering::Relaxed);
             Ok(())
-        }, &mut report) };
+        }, &mut report);
         if let (Some(options), Some(plan)) = (&ftp, &ftp_plan) {
             finish_ftp(&request, options, plan, exiftool.as_deref(), &active.cancel, &mut result, &mut report);
         }
@@ -684,6 +693,8 @@ pub(crate) mod tests {
                 verify: true,
                 workers: 4,
                 camera: None,
+                camera_serial: None,
+                profile_cache: None,
                 offline: true,
                 relay_to: Some(dir.path().join("photos")),
                 backup_drives: vec![card_intake_core::backup::Target {

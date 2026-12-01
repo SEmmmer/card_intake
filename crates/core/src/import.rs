@@ -18,7 +18,8 @@ pub(crate) use upload::Folders as CheckedFolders;
 
 use crate::scan::MediaKind;
 use crate::{
-    backup, copies, destinations, naming, nas, offline, rating, scan, send, video, volume_info,
+    backup, copies, destinations, naming, nas, offline, profiles, rating, scan, send, video,
+    volume_info,
 };
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,11 @@ pub struct ImportRequest {
     /// The camera that shot the card, kept in the import's history.
     #[serde(default)]
     pub camera: Option<String>,
+    #[serde(default)]
+    pub camera_serial: Option<String>,
+    /// Set by the desktop for each run, including a resume from an older version.
+    #[serde(skip)]
+    pub profile_cache: Option<PathBuf>,
     #[serde(default)]
     pub offline: bool,
     #[serde(default)]
@@ -173,6 +179,8 @@ pub struct ImportResult {
     /// What the import did with the camera's FTP folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ftp: Option<crate::ftp::Summary>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<profiles::Saved>,
 }
 
 /// Seconds are wall time except the named upload stages, summed over workers.
@@ -374,6 +382,8 @@ struct Plan {
     groups: Vec<Vec<usize>>,
     shoots: Vec<PathBuf>,
     card_id: Option<String>,
+    profiles: Vec<profiles::Profile>,
+    profile_shoot: PathBuf,
 }
 
 /// How a file ended up on the NAS.
@@ -717,6 +727,7 @@ fn new_result(request: &ImportRequest) -> ImportResult {
         local_files: Vec::new(),
         sent_manifest: None,
         ftp: None,
+        profiles: Vec::new(),
     }
 }
 
@@ -824,8 +835,46 @@ fn run_engine(
         );
         return result;
     }
+    let mut staged = Vec::new();
+    let plan = plan.and_then(|plan| {
+        if !plan.profiles.is_empty() {
+            staged = profiles::capture(
+                request,
+                &plan.profiles,
+                &plan.profile_shoot,
+                cancel,
+                &mut result.profiles,
+                || {
+                    if volume_info::volume_info(&request.root).id != plan.card_id {
+                        return Err("The card changed before its profiles could be read.".into());
+                    }
+                    check_destination(&request.nas_root, require_network)?;
+                    if request.offline {
+                        offline::validate(&request.nas_root)?;
+                    }
+                    Ok(())
+                },
+            )
+            .map_err(|e| format!("Couldn't back up the camera profile: {e}"))?;
+        }
+        Ok(plan)
+    });
     let outcome = match plan {
         Err(error) => Err(error),
+        Ok(plan) if plan.entries.is_empty() && staged.is_empty() => {
+            let mut done = nothing_to_copy(request);
+            done.started_at = result.started_at;
+            done.card_id = plan.card_id;
+            done.profiles = result.profiles;
+            if done
+                .profiles
+                .iter()
+                .any(|p| p.backup.path.starts_with(&plan.profile_shoot))
+            {
+                done.shoots.push(plan.profile_shoot);
+            }
+            return done;
+        }
         Ok(plan) => {
             result.card_id = plan.card_id.clone();
             result.total_files = plan.entries.len();
@@ -865,7 +914,7 @@ fn run_engine(
                 sidecars: Default::default(),
                 ratings: Default::default(),
                 unread_raws: 0,
-                verified: Vec::new(),
+                verified: staged,
                 record_verified: request.offline,
                 destination: plan.destination.clone(),
                 completed_bytes: 0,
@@ -1109,9 +1158,10 @@ fn run_engine(
                 );
                 let error = relay.error.lock().unwrap_or_else(|e| e.into_inner()).take();
                 if shared.error.is_none() && !cancel.load(Ordering::Relaxed) {
-                    match error
-                        .map_or_else(|| finish_relay(&plan, relay, &mut shared, &mut result), Err)
-                    {
+                    match error.map_or_else(
+                        || finish_relay(&plan, relay, &mut shared, &mut result, cancel),
+                        Err,
+                    ) {
                         Ok(done) => sent = Some(done),
                         Err(error) => {
                             shared.error = Some(if result.local_complete {
@@ -1241,6 +1291,7 @@ fn finish_relay<P: FnMut(ImportProgress)>(
     relay: &Relay,
     shared: &mut Shared<P>,
     result: &mut ImportResult,
+    cancel: &AtomicBool,
 ) -> Result<send::Sent, String> {
     let local = &result.local_files;
     let mut manifest = send::Manifest {
@@ -1252,6 +1303,20 @@ fn finish_relay<P: FnMut(ImportProgress)>(
             .unwrap_or_else(|e| e.into_inner())
             .clone(),
     };
+    let mut archived = BTreeMap::new();
+    for file in local
+        .iter()
+        .filter(|f| profiles::archive_digest(&f.relative).is_some())
+    {
+        check_destination(&relay.nas, relay.require_network)?;
+        let backup = profiles::archive(&relay.nas, &file.relative, file, cancel)?;
+        archived.insert(file.relative.clone(), backup);
+        manifest.files.push(send::VerifiedFile {
+            relative: file.relative.clone(),
+            size: file.size,
+            modified: file.modified,
+        });
+    }
     // Only confirmed files are eligible for deletion. Generated rating packets
     // can be discarded after merging; a differing card sidecar remains locally.
     manifest.files.sort_by(|a, b| a.relative.cmp(&b.relative));
@@ -1282,8 +1347,16 @@ fn finish_relay<P: FnMut(ImportProgress)>(
         at: chrono::Utc::now(),
         nas_root: relay.nas.clone(),
         counts: copies::CopyCounts {
-            copied: timings.uploaded_files,
-            skipped: relayed.values().filter(|r| !r.copied).count(),
+            copied: timings.uploaded_files
+                + archived
+                    .values()
+                    .filter(|b| b.status == profiles::Status::Archived)
+                    .count(),
+            skipped: relayed.values().filter(|r| !r.copied).count()
+                + archived
+                    .values()
+                    .filter(|b| b.status == profiles::Status::Unchanged)
+                    .count(),
             verified: local.len(),
             bytes: local.iter().map(|f| f.size).sum(),
         },
@@ -1303,6 +1376,13 @@ fn finish_relay<P: FnMut(ImportProgress)>(
             .into_iter()
             .collect(),
     };
+    for p in &mut result.profiles {
+        if p.backup.status == profiles::Status::Staged
+            && let Some(backup) = archived.get(&p.backup.path)
+        {
+            p.backup = backup.clone();
+        }
+    }
     result.ratings = relay
         .ratings
         .lock()
@@ -1897,7 +1977,13 @@ fn plan(
     }
     let files = scan::scan_card(&root).map_err(|e| format!("Couldn't scan the card: {e}"))?;
     scan::check_content(&files)?;
-    let dates: BTreeSet<_> = files.iter().map(|f| f.captured.date()).collect();
+    let profiles = profiles::on_card(&root)?;
+    let mut dates: BTreeSet<_> = files.iter().map(|f| f.captured.date()).collect();
+    if dates.is_empty()
+        && let Some(shoot) = profiles::settings_only_shoot(&profiles)
+    {
+        dates.insert(shoot.date);
+    }
     if selections.keys().any(|d| !dates.contains(d)) {
         return Err("A selected shoot is no longer on the card. Scan it again.".into());
     }
@@ -2083,8 +2169,18 @@ fn plan(
             groups[owner].extend(companions);
         }
     }
-    if entries.is_empty() {
+    if entries.is_empty() && profiles.is_empty() && request.skip.is_empty() {
         return Err("No photos or enabled video clips were selected.".into());
+    }
+    let profile_shoot = files
+        .iter()
+        .rev()
+        .filter(|f| f.kind == MediaKind::Photo || request.include_videos)
+        .find_map(|f| selections.get(&f.captured.date()))
+        .unwrap_or_else(|| selections.last_key_value().unwrap().1)
+        .clone();
+    if !profiles.is_empty() {
+        shoots.insert(profile_shoot.clone());
     }
     // Detect duplicate names and unsafe destination paths before writing anything.
     let mut needed = 0u64;
@@ -2116,6 +2212,8 @@ fn plan(
         },
     )?;
     Ok(Plan {
+        profile_shoot,
+        profiles,
         root,
         destination,
         entries,
@@ -2489,6 +2587,7 @@ fn read_stream(
 mod tests {
     use super::*;
     mod pipeline;
+    mod profiles_backup;
 
     fn backup_target(f: &Fixture) -> backup::Target {
         let root = f._dir.path().join("backup-drive");
@@ -2880,6 +2979,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let root = dir.path().join("card");
             let nas_root = dir.path().join("photos");
+            let cache = dir.path().join("cache");
             fs::create_dir_all(root.join("DCIM/100SONY")).unwrap();
             fs::create_dir_all(&nas_root).unwrap();
             fs::write(
@@ -2905,6 +3005,8 @@ mod tests {
                     // One at a time, so the progress hooks below see a fixed order.
                     workers: 1,
                     camera: Some("ILCE-7RM6".into()),
+                    camera_serial: None,
+                    profile_cache: Some(cache),
                     skip: Vec::new(),
                 },
             }

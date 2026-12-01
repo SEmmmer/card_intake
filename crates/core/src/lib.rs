@@ -19,6 +19,7 @@ pub mod naming;
 pub mod nas;
 pub mod offline;
 pub mod process;
+pub mod profiles;
 pub mod rating;
 pub mod scan;
 pub mod send;

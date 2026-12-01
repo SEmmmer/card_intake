@@ -291,6 +291,12 @@ tr.fresh .btn-quiet, tr.fresh .chip { background: var(--surface); }
 .cat-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
 .cat-name { white-space: nowrap; }
 td.folder-cell code { white-space: nowrap; }
+.profile-list { margin-top: 10px; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.cam-cell .profile-list[open] { width: 30ch; }
+.profile-list summary { cursor: pointer; color: var(--muted); }
+.profile-list dl { margin: 8px 0 12px; }
+.profile-list dt { font-weight: 600; }
+.profile-list dd { margin: 3px 0; overflow-wrap: anywhere; }
 td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 
 /* Ledger */
@@ -1684,8 +1690,27 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       '<button type="button" class="btn-quiet" id="health-read">Read card health</button></div>' +
       '<div id="health-body"></div></div>' +
       detailsSection(details) +
+      profileList(r.profiles) +
       '</div>';
     return html;
+  }
+
+  function profileList(entries, root) {
+    if (!entries || !entries.length) return "";
+    var status = { archived: "Backed up to NAS", unchanged: "Already backed up on NAS", staged: "Waiting for Send to NAS" };
+    var rows = entries.map(function (entry) {
+      var p = entry.profile || entry;
+      var fields = (p.fields || []).map(function (pair) { return '<dd>' + esc(pair[0]) + ' · ' + esc(pair[1]) + '</dd>'; }).join("");
+      return '<dl><dt>' + esc(baseName(p.source)) + '</dt><dd>' + esc([p.kind, p.model, fmt(p.size) + " bytes"].filter(Boolean).join(" · ")) + '</dd>' +
+        fields + '<dd>On card · ' + esc(p.source) + '</dd>' +
+        (entry.current ? '<dd>Current on this computer · ' + esc(entry.current) + '</dd>' : "") +
+        (entry.backup ? '<dd>' + esc(status[entry.backup.status]) + ' · ' + esc(importedPath(entry.backup.root || root, entry.backup.path)) + '</dd>' : "") + '</dl>';
+    }).join("");
+    return '<details class="profile-list"><summary>Camera profiles (' + fmt(entries.length) + ')</summary>' + rows + '</details>';
+  }
+
+  function profilesOnly(report) {
+    return report && (report.profiles || []).length && !report.photos && !report.videos && !report.ftp;
   }
 
   // The inserted card's history, and Register when it's new.
@@ -1856,6 +1881,10 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       '<div class="shoots">' + state.shoots.map(function (s, i) {
         var lead = s.photos ? '<span class="n">' + fmt(s.photos) + '</span> photos' : '<span class="n">' + fmt(s.videos) + '</span> clips';
         var rest = gbOf(s.photoBytes + s.videoBytes) + (s.photos && s.videos ? " · " + plural(s.videos, "clip", "clips") : "");
+        if (!s.photos && !s.videos && (state.report.profiles || []).length) {
+          lead = plural(state.report.profiles.length, "camera profile", "camera profiles");
+          rest = "Date of the latest settings file";
+        }
         return '<div class="shoot' + (s.on ? "" : " off") + '" id="shoot-' + i + '">' +
           '<input type="checkbox" id="inc-' + i + '"' + (s.on ? " checked" : "") + ' aria-label="Import ' + esc(dayLabel(s.date)) + '">' +
           '<label class="when" for="inc-' + i + '"><span class="day">' + esc(dayLabel(s.date)) + '</span><span class="time">' +
@@ -1948,7 +1977,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     state.shoots.forEach(function (s) {
       if (!s.on) return;
       var video = state.opts.video, d = s.dest || {};
-      if (!s.photos && !(video && s.videos)) return;
+      if (!s.photos && !(video && s.videos) && (s.videos || !(state.report.profiles || []).length)) return;
       t.photos += s.photos - (d.photos_on_nas || 0);
       t.bytes += s.photoBytes - (d.photo_bytes_on_nas || 0);
       t.skipped += d.photos_on_nas || 0;
@@ -1992,6 +2021,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     if (t.videos) what.push(plural(t.videos, "clip", "clips"));
     $("#summary").textContent = what.length
       ? what.join(" + ") + " · " + gbOf(t.bytes) + " → " + plural(t.folders, "folder", "folders")
+      : (state.report.profiles || []).length ? "Check and back up camera profiles"
       : t.ftp ? "Nothing to copy from the card: the rest is in the FTP folder"
       : "Everything selected is already on " + (state.opts.offline ? "this computer" : "the NAS");
     var speed = lastSpeed();
@@ -2020,6 +2050,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       offline: state.opts.offline, also_backup: state.opts.backup,
       backup_uuids: state.resumable && state.resumable.request.backup_drives ? state.resumable.request.backup_drives.map(function (d) { return d.uuid; }) : null
     };
+    if (cam && (state.report.profiles || []).length) request.camera_serial = cam.serial || cam.internal_serial || null;
     // Only when the FTP folder has something of the selected shoots.
     if (ftp) { request.ftp_skip = ftp.skip || ftp.merge; request.ftp_merge = ftp.merge; }
     return request;
@@ -2261,6 +2292,10 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   function renderArm() {
     var run = state.run, box = $("#lr-arm");
     if (!box || !run || !run.active || run.request.offline) return;
+    if (profilesOnly(state.report)) {
+      box.textContent = run.cardDone ? "Camera profiles have been read. The NAS backup is finishing." : "";
+      return;
+    }
     if (run.cardDone) {
       var r = run.lightroomResult;
       box.innerHTML = '<div id="card-done"><p class="health-note">The card is read and checked on this computer. ' + (run.cardDone.ejected ? "The card has been ejected." : "You can eject and remove the card.") + ' The NAS is catching up. Lightroom fills in as photos arrive.</p>' +
@@ -2345,6 +2380,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 
   function renderDone() {
     var r = state.run.result, d = $("#done");
+    var lightroom = !r.offline && !profilesOnly(r);
     var what = [];
     if (r.photos) what.push(plural(r.photos, "photo", "photos"));
     if (r.videos) what.push(plural(r.videos, "clip", "clips"));
@@ -2359,6 +2395,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       body += " " + plural(r.skipped_files, "file was", "files were") + " already on " + (r.offline ? "this computer" : "the NAS") + ".";
     }
     if (!r.total_files && r.ftp) body = "Nothing needed copying from the card.";
+    if (!r.total_files && (r.profiles || []).length) body = r.offline ? "Camera profiles are saved on this computer." : "Camera profiles have been checked on the NAS.";
     if (r.ejected) body += " The card has been ejected.";
     var ratings = r.ratings;
     var ratingText = ratings && ratings.rated ? "Rated " + plural(ratings.rated, "raw", "raws") + ": " +
@@ -2366,23 +2403,24 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       (ratings.kept ? " Kept " + plural(ratings.kept, "existing rating", "existing ratings") + "." : "") : "";
     var items = r.shoots.map(function (s, i) {
       var c = catalogFor(r, i), path = (c && c.catalog) || (r.lightroom_catalogs || []).filter(function (p) { return baseName(p).slice(0, 10) === baseName(s).slice(0, 10); })[0] || catalogPath(s);
-      var cat = r.offline ? "" : c && c.trip ? "Trip catalog: " + c.name : path ? "Catalog: " + path : "";
+      var cat = !lightroom ? "" : c && c.trip ? "Trip catalog: " + c.name : path ? "Catalog: " + path : "";
       return '<li><div class="dl-main"><code id="done-path-' + i + '">' + esc(importedPath(r.nas_root, s)) + '</code>' +
         (cat ? '<span class="dl-cat">' + esc(cat) + '</span>' : "") + '</div>' +
-        '<div class="dl-btns">' + (r.offline ? "" : '<button type="button" class="btn-open" data-open="' + i + '">Open in Lightroom</button>') +
+        '<div class="dl-btns">' + (lightroom ? '<button type="button" class="btn-open" data-open="' + i + '">Open in Lightroom</button>' : "") +
         '<button type="button" class="btn-quiet" data-copy="' + i + '">Copy path</button></div></li>';
     }).join("");
     d.innerHTML = '<div class="done-head">' + CHECK + '<div><h3>Import complete</h3><p>' + esc(body) + '</p></div></div>' +
       (ratingText ? '<p class="health-note">' + esc(ratingText) + '</p>' : "") +
       ftpResult(r) +
+      profileList(r.profiles, r.nas_root) +
       timingLine(r) +
       backupSummary(r) +
       r.warnings.map(function (w) { return '<p class="health-note warn">' + esc(w) + '</p>'; }).join("") +
       '<ul class="done-list">' + items + '</ul>' +
-      (!r.offline && r.shoots.length > 1 ? '<div class="done-all"><input type="text" class="trip-name" id="trip-name" spellcheck="false" aria-label="Trip name" placeholder="Trip name" value="' +
+      (lightroom && r.shoots.length > 1 ? '<div class="done-all"><input type="text" class="trip-name" id="trip-name" spellcheck="false" aria-label="Trip name" placeholder="Trip name" value="' +
         esc(state.tripName != null ? state.tripName : tripGuess(r.shoots)) + '"><button type="button" class="btn-quiet" id="open-trip">Open as a trip</button>' +
         '<span>One catalog for all ' + r.shoots.length + ' shoots, named after the first day. Only shoots without a catalog can join.</span></div>' : "") +
-      (r.offline ? '<p class="next">Send to NAS from Recent imports when the share is connected.</p>' : '<p class="next">Each shoot gets its own Lightroom catalog on this computer, made from your template; the Card Intake plug-in adds the photos from the NAS as it opens. ' +
+      (r.offline ? '<p class="next">Send to NAS from Recent imports when the share is connected.</p>' : !lightroom ? "" : '<p class="next">Each shoot gets its own Lightroom catalog on this computer, made from your template; the Card Intake plug-in adds the photos from the NAS as it opens. ' +
       'When you’ve finished editing, close the catalog and press <b>Finish</b> in Recent imports: it moves to the shoot’s <code>_catalog</code> folder on the NAS with its Smart Previews.</p>') +
       '<p class="next"><button type="button" class="btn-quiet" id="again">Back to card</button></p>';
     d.hidden = false;
@@ -2427,6 +2465,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     if (r.offline && !r.sent) return offlineCatalogCell(r, i);
     var cats = r.status === "complete" ? state.catalogs[r.started_at] || [] : [];
     var laptop = r.sent ? laptopControls(r, i) : "";
+    if (profilesOnly(r)) return laptop;
     if (!cats.length) return laptop || '<span class="muted">—</span>';
     return '<div class="cat-list">' + cats.map(function (c) {
       var key = i + ":" + c.shoots[0];
@@ -2491,7 +2530,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     var fresh = all.some(function (x) { return x.started_at === state.lastImportId; });
     return '<tr' + (fresh ? ' class="fresh"' : "") + '>' +
       '<td class="when-cell">' + esc(whenLabel(r.finished_at)) + merged + '</td><td>' + esc(uniq(all.map(importCard)).join(", ")) + '</td>' +
-      '<td class="cam-cell">' + esc(uniq(all.map(function (x) { return x.camera; })).join(", ") || "—") + '</td>' +
+      '<td class="cam-cell">' + esc(uniq(all.map(function (x) { return x.camera; })).join(", ") || "—") + all.map(function (x) { return profileList(x.profiles, x.nas_root); }).join("") + '</td>' +
       '<td class="r">' + photos + '</td><td class="r">' + esc(gbOf(sum(function (x) { return x.total_bytes; }))) + '</td>' +
       '<td class="r">' + (speed ? fmt(speed / 1e6) + " MB/s" : "—") + '</td>' +
       '<td>' + checkChip(problem || r) + '</td><td class="folder-cell">' + folder + '</td><td>' + catalogCell(r, i) + all.slice(1).filter(function (x) { return !!x.sent; }).map(function (x) { return laptopControls(x, state.ledger.imports.indexOf(x)); }).join("") + '</td></tr>';

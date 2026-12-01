@@ -45,6 +45,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         verify: true,
         workers: 0,
         camera: None,
+        camera_serial: None,
+        profile_cache: None,
         skip: Vec::new(),
     };
     let mut phase = "";

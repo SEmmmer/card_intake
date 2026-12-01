@@ -6,7 +6,7 @@ use crate::{
     copies::{self, CopyCounts, CopyFile},
     destinations,
     import::{self, ImportProgress, ImportStatus},
-    scan, video,
+    profiles, scan, video,
 };
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -72,6 +72,8 @@ pub struct SendResult {
     pub error: Option<String>,
     pub sent: Option<Sent>,
     pub manifest: Manifest,
+    #[serde(skip)]
+    pub profile_backups: std::collections::BTreeMap<PathBuf, profiles::Backup>,
 }
 
 pub(crate) fn shoot_date(shoot: &Path) -> Result<NaiveDate, String> {
@@ -271,6 +273,7 @@ pub fn send_import_with(
     let offline = &source.offline_root;
     let shoots = &source.shoots;
     let mut result = SendResult {
+        profile_backups: Default::default(),
         status: ImportStatus::Failed,
         counts: CopyCounts::default(),
         error: None,
@@ -343,6 +346,19 @@ pub fn send_import_with(
             let others = destinations::date_folders(nas, date);
             for file in files {
                 copies::cancelled(cancel)?;
+                if let Some(digest) = profiles::archive_digest(&file.relative) {
+                    let existing =
+                        profiles::existing_archive(nas, digest, &file, cancel)?.is_some();
+                    plan.push(Planned {
+                        target: file.relative.clone(),
+                        file,
+                        existing,
+                        laptop,
+                        drive: source_drive.clone(),
+                        relayed: false,
+                    });
+                    continue;
+                }
                 // Sent while the card was read, and unchanged since: already verified.
                 if laptop
                     && let Some(done) = relayed.get(&key(&file.relative))
@@ -464,23 +480,34 @@ pub fn send_import_with(
             let mut file = entry.file.clone();
             file.relative = entry.target.clone();
             p.emit("sending", &file, 0, &mut progress);
-            let kept = match copies::compare(&file, nas, false, cancel)? {
-                Some(false) if sidecar(&file.relative) => {
-                    kept_sidecars.push(entry.target);
-                    p.counts.skipped += 1;
-                    true
-                }
-                Some(false) => return Err(copies::conflict(&nas.join(&file.relative))),
-                Some(true) => {
-                    p.counts.skipped += 1;
-                    false
-                }
-                None => {
-                    copies::copy(&file, nas, cancel, |_, n| {
-                        p.emit("sending", &file, n, &mut progress)
-                    })?;
+            let kept = if profiles::archive_digest(&file.relative).is_some() {
+                let backup = profiles::archive(nas, &file.relative, &file, cancel)?;
+                if backup.status == profiles::Status::Archived {
                     p.counts.copied += 1;
-                    false
+                } else {
+                    p.counts.skipped += 1;
+                }
+                result.profile_backups.insert(file.relative.clone(), backup);
+                false
+            } else {
+                match copies::compare(&file, nas, false, cancel)? {
+                    Some(false) if sidecar(&file.relative) => {
+                        kept_sidecars.push(entry.target);
+                        p.counts.skipped += 1;
+                        true
+                    }
+                    Some(false) => return Err(copies::conflict(&nas.join(&file.relative))),
+                    Some(true) => {
+                        p.counts.skipped += 1;
+                        false
+                    }
+                    None => {
+                        copies::copy(&file, nas, cancel, |_, n| {
+                            p.emit("sending", &file, n, &mut progress)
+                        })?;
+                        p.counts.copied += 1;
+                        false
+                    }
                 }
             };
             if entry.laptop && !kept {
