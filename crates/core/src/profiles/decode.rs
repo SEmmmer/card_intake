@@ -1,4 +1,4 @@
-use super::Profile;
+use super::{Profile, records};
 use chrono::{NaiveDate, NaiveDateTime};
 
 /// NCSET010 and NCSET013 share a Nikon header with the total file length and
@@ -82,25 +82,21 @@ pub(super) fn sony(profile: &mut Profile, bytes: &[u8]) {
         }
     } else if matches!(model, "ILCE-1M2" | "ILCE-7RM6")
         && let Some(header) = bytes.get(..60)
+        && records::valid_header(header)
     {
-        let checksum = header[..57].iter().enumerate().fold(0u8, |sum, (i, &b)| {
-            sum.wrapping_add(b.wrapping_shl((i % 8) as u32))
-        });
-        if checksum == header[57] {
-            profile.fields.push((
-                "Firmware".into(),
-                format!("{}.{:02}", header[54], header[55]),
-            ));
-            if let Some(system) = ["NTSC", "PAL"].get(header[56] as usize) {
-                profile
-                    .fields
-                    .push(("Video system".into(), (*system).into()));
-            }
-            if bytes.len() as u64 == profile.size
-                && let Some(fields) = settings(model, header, bytes)
-            {
-                profile.fields.extend(fields);
-            }
+        profile.fields.push((
+            "Firmware".into(),
+            format!("{}.{:02}", header[54], header[55]),
+        ));
+        if let Some(system) = ["NTSC", "PAL"].get(header[56] as usize) {
+            profile
+                .fields
+                .push(("Video system".into(), (*system).into()));
+        }
+        if bytes.len() as u64 == profile.size
+            && let Some(fields) = settings(model, header, bytes)
+        {
+            profile.fields.extend(fields);
         }
     }
 }
@@ -108,28 +104,16 @@ pub(super) fn sony(profile: &mut Profile, bytes: &[u8]) {
 /// Read the global section only, after checking the body's checksum. A new
 /// firmware can move a menu setting, so mappings are scoped to a tested layout.
 fn settings(model: &str, header: &[u8], bytes: &[u8]) -> Option<Vec<(String, String)>> {
-    let (body, footer) = bytes
-        .get(60..)?
-        .split_at_checked(bytes.len().checked_sub(64)?)?;
-    let sum = body
-        .iter()
-        .fold(0u32, |sum, b| sum.wrapping_add(u32::from(*b)));
-    if sum != u32::from_le_bytes(footer.try_into().ok()?) {
-        return None;
-    }
-    let (count, mut records) = body.split_at_checked(4)?;
-    let count = u32::from_le_bytes(count.try_into().ok()?);
+    let mut body = records::body(bytes).ok()?;
     let mut fields = Vec::new();
-    for _ in 0..count {
-        let (record, rest) = records.split_at_checked(8)?;
-        if record[2..4] != [0xcf, 0x02] {
-            return None;
-        }
-        let id = u16::from_le_bytes([record[0], record[1]]);
-        let size = usize::from(u16::from_le_bytes([record[4], record[5]]));
-        let count = usize::from(u16::from_le_bytes([record[6], record[7]]));
-        let (value, rest) = rest.split_at_checked(size.checked_mul(count)?)?;
-        records = rest;
+    for record in records::section(&mut body, 60).ok()? {
+        let records::Record {
+            id,
+            size,
+            count,
+            data: value,
+            ..
+        } = record;
         // Compared with the ten stills memories documented alongside Alex
         // Mustard's ILCE-7RM6 export. The slot order and names match the camera.
         if model == "ILCE-7RM6" && id == 0x1a5d && (size, count) == (10, 10) {

@@ -2,6 +2,9 @@
 
 mod archive;
 mod decode;
+pub mod library;
+mod mapping;
+mod records;
 pub(crate) use archive::{archive, archive_digest, existing_archive};
 
 use crate::copies::{self, CopyFile};

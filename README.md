@@ -61,6 +61,8 @@ Lightroom Classic can't open catalogs on a network drive, so a catalog stays on 
 
 ### Camera profiles
 
+Use **Card intake** to import a card, **Recent imports** for previous jobs and their actions, and **Camera profiles** to inspect the latest local settings. Switching pages keeps a running import active. The profile page opens the most recently updated local copy, including after the card has been ejected or the NAS disconnected. Select another cache slot to view its current version.
+
 Card Intake automatically backs up Sony saved camera settings (including custom names in `CAMSET`), Sony memory recall files (`CAMPROnn.DAT`) and Nikon menu settings (`NCSETxxx.BIN`). Expand **Camera profiles** on the inserted card, in the import result or in **Recent imports** to see the original card path, available fields and, after import, the copy locations.
 
 On Windows, the latest file for each settings slot is under `%LOCALAPPDATA%\io.github.semmmer.cardintake\profile\current`. Profiles are grouped by model and by body serial when available. New contents are stored under `profile` beside `video` in the latest selected shoot. The shared index under `.card-intake/profile-index` lets another computer or a later shoot find the same backup. The app compares the actual bytes before skipping it. A changed file keeps its original name in a new version folder. To use a backup in the camera, copy the original file to the card path shown in the app.
@@ -68,6 +70,12 @@ On Windows, the latest file for each settings slot is under `%LOCALAPPDATA%\io.g
 Offline imports keep the version that was on the card with the shoot. **Send to NAS** checks that version even if the local `current` has changed. A card containing only settings uses the modification date of its most recent settings file for the destination.
 
 Sony CAMSET previews can include the model and save time. The α7R VI preview also reads firmware, video system and named stills memories MR1–MR10. The α1 II on firmware 4.00 can show shutter type, SteadyShot and metering mode. Legacy α7R IV and α9 II files can show the saved filename and photo filename prefix. Nikon Z 9 and Z f menu files report their embedded model and version. Recognized files are backed up in full even when their menu values are unavailable.
+
+The profile page checks both SONY1 checksums and reads every framed record in the global and memory sections. Each record exposes its ID, file offset, element size, count and complete original bytes. Search or filter the selected section to see documented settings, camera-confirmed settings, suggestions or unmapped records. Other formats retain their known header fields and a paged byte view.
+
+On the verified α7R VI firmware 1.00 layout, the mapping decodes the still-photo filename prefix and the ten still and movie memory names. For the α1 II firmware 4.00 layout the app includes 2,344 published field definitions, including indexed array elements and packed subfields. Matching scalar fields from another layout appear as suggestions and require camera confirmation. The reader uses the model, firmware and record layout to distinguish files. [Camset field definitions and source](https://github.com/camset-dev/camset/blob/ad547189fa0c8e0e15d105a003e64aa8878b145c/editor/definitions/ILCE-1M2_fw4.00.json) · [α7R VI still-memory sample](https://www.amustard.com/underwater-settings-for-sony-a7r-vi/)
+
+To identify an unknown value, save two camera exports under different names with one menu option changed and import both. On **Camera profiles**, select the newer file and choose the earlier one under **Compare with**. The section selector shows how many records changed in each section. Expand a changed record, check the setting and value on the camera, then choose **Confirm mapping**. Confirmations are kept in the app’s local profile folder as `mapping.json`, scoped to the body model, firmware, layout, section, record and raw value. A new raw value stays available for confirmation. Files on the card and archived copies are read-only in the viewer.
 
 ### A camera that sends photos over FTP
 

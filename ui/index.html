@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: an intake desk. The inserted card's import flow sits on the left, a ledger of known cards and cameras on the right, import history runs across the bottom. */
+/* The intake desk, import history and local camera settings share one window. */
 :root {
   --bg: #eceff2;
   --surface: #ffffff;
@@ -98,7 +98,7 @@ code { font-family: var(--font-mono); }
 @media (max-width: 640px) { .wrap { padding-left: 16px; padding-right: 16px; } }
 
 /* Top bar */
-.topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--line); }
 .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding-block: 14px; }
 .brand h1 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: 0.01em; }
 .nas { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
@@ -388,6 +388,45 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   .bar i, .btn, .btn-small, .btn-quiet, .btn-open, .picker button, .item-head .fold { transition: none; }
   .pulse { animation: none; }
 }
+.topbar .page-nav { justify-content: flex-start; gap: 4px 18px; padding-block: 0; }
+.page-nav button { border: 0; border-bottom: 3px solid transparent; padding: 9px 2px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.page-nav button[aria-selected=true] { color: var(--accent); border-bottom-color: currentColor; }
+.app-page { padding-block: 24px 48px; }
+.prof-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(16px, 2.5vw, 28px); margin-top: 16px; min-width: 0; }
+.prof-card h3 { font-family: var(--font-display); font-size: 22px; margin: 0 0 10px; }
+.prof-card h4 { margin: 0; font-size: 14px; }
+.prof-picker, .prof-controls, .prof-paging { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.prof-picker label, .prof-controls label, .prof-edit label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.prof-picker select, .prof-controls select, .prof-controls input, .prof-edit input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; max-width: 100%; }
+.prof-picker select { max-width: 100%; }
+.prof-controls label:last-child { flex: 1 1 180px; }
+.prof-paging { align-items: center; justify-content: end; margin-top: 12px; font-size: 13px; }
+.prof-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-block: 12px; }
+.prof-facts dt, .prof-paths dt { font-size: 12px; color: var(--muted); }
+.prof-facts dd, .prof-paths dd { margin: 0; overflow-wrap: anywhere; }
+.prof-paths dd { font: 12px/1.6 var(--font-mono); margin-bottom: 8px; }
+.prof-highlights { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 14px; margin-block: 16px; }
+.prof-highlight { border-left: 2px solid var(--line); padding-left: 12px; }
+.prof-value { white-space: pre-line; overflow-wrap: anywhere; }
+.prof-browser summary, .prof-card details > summary { cursor: pointer; }
+#profile-counts { font-size: 13px; margin: 14px 0 7px; }
+.prof-row { border-top: 1px solid var(--line); }
+.prof-row > summary { display: grid; align-items: baseline; grid-template-columns: 76px minmax(135px,1.4fr) minmax(90px,1fr) minmax(105px,auto); gap: 10px; padding: 8px 0; font-size: 14px; }
+.prof-row > summary code, .prof-meta { color: var(--muted); font-size: 12px; }
+.prof-row > summary code:before { content: "▸ "; }.prof-row[open] > summary code:before { content: "▾ "; }
+.prof-row > summary span { overflow-wrap: anywhere; }
+.prof-status { font-size: 12px; justify-self: end; }
+.prof-status.confirmed, .prof-status.documented { color: var(--ok); }
+.prof-row-body { padding: 0 0 13px 12px; border-left: 2px solid var(--line); margin: 0 0 8px 4px; }
+.prof-row-body p { margin: 3px 0 8px; }
+.prof-hex { max-height: 10em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.55 var(--font-mono); }
+.prof-edit { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px; }
+.prof-edit label { flex: 1 1 180px; }.prof-edit [role=status] { flex-basis: 100%; }
+@media (max-width: 620px) {
+  .topbar .page-nav { gap: 12px; }.page-nav button { font-size: 14px; }
+  .prof-row > summary { grid-template-columns: 66px minmax(0,1fr); gap: 2px 8px; }
+  .prof-row > summary .prof-status { justify-self: start; }
+}
 </style>
 <style>
 .shutter .electronic { display: inline-block; margin-left: 12px; font: 12px var(--font-mono); color: var(--muted); }
@@ -468,9 +507,15 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     <div class="brand"><h1>Card Intake</h1></div>
     <div class="nas" id="nas" aria-label="NAS connection"><span class="dot"></span><span>Checking the NAS…</span></div>
   </div>
+  <nav class="wrap page-nav" role="tablist" aria-label="Card Intake pages">
+    <button type="button" role="tab" id="tab-intake" aria-controls="page-intake" aria-selected="true">Card intake</button>
+    <button type="button" role="tab" id="tab-imports" aria-controls="page-imports" aria-selected="false" tabindex="-1">Recent imports</button>
+    <button type="button" role="tab" id="tab-profiles" aria-controls="page-profiles" aria-selected="false" tabindex="-1">Camera profiles</button>
+  </nav>
 </header>
 
-<main class="wrap layout">
+<main class="wrap">
+  <div id="page-intake" class="layout" role="tabpanel" aria-labelledby="tab-intake">
   <section class="desk" id="desk" aria-label="Inserted card"></section>
 
   <aside class="ledger">
@@ -568,13 +613,54 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     </section>
   </aside>
 
-  <section class="full" aria-labelledby="hist-h">
+  <section class="full notes" aria-label="Where the numbers come from">
+    <div>
+      <h3>Camera and shutter count</h3>
+      <p>Read from every photo's EXIF with ExifTool (Sony keeps the count in encrypted maker notes). The history is saved in the NAS photo folder, in <code>.card-intake/shutter.sqlite</code>, so every computer running Card Intake shows the same graph. Rated life appears only for models with a published rating.</p>
+    </div>
+    <div>
+      <h3>Capture times</h3>
+      <p>Photos use EXIF DateTimeOriginal; Sony clips use the CreationDate in their XML sidecar. File dates are a last resort, because copying a card can change them.</p>
+    </div>
+    <div>
+      <h3>Card health</h3>
+      <p>CFexpress cards are NVMe drives with their own health log and serial number, whichever camera formatted them: a Nikon Z 9’s Type B card reads like a Sony card. When the reader shows the card as an NVMe drive (Thunderbolt or USB4, e.g. an MRW-G3 on a USB4 port), Windows reads both on insertion without admin rights. In a USB reader with a JMicron JMS583 bridge (e.g. a CHIPFANCIER CFexpress Type B reader), the app reads them through the bridge once Windows gives admin rights. Behind other USB bridges it takes smartctl and admin rights. macOS can’t read cards in USB readers. SD cards keep no health log.</p>
+    </div>
+  </section>
+  </div>
+  <section id="page-imports" class="app-page" role="tabpanel" aria-labelledby="tab-imports" hidden>
     <div class="sec-head">
       <h2 class="sec-title" id="hist-h">Recent imports</h2>
     </div>
     <div class="copy-job" id="send-job" aria-live="polite" hidden></div>
     <div id="history" class="history-empty"><b>No imports yet.</b> Completed, stopped and failed imports appear here.</div>
     <details class="list delivery-report" id="delivery-report" hidden><summary>Last delivery</summary><div id="delivery-details"></div></details>
+  </section>
+
+  <section id="page-profiles" class="app-page" role="tabpanel" aria-labelledby="tab-profiles" hidden>
+    <div class="sec-head"><h2 class="sec-title">Camera profiles</h2><button type="button" class="btn-quiet" id="profile-refresh">Refresh</button></div>
+    <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
+    <p id="profile-state" role="status" aria-live="polite"></p>
+    <div id="profile-content" hidden>
+      <article class="prof-card" id="profile-overview"></article>
+      <section class="prof-browser prof-card" aria-labelledby="profile-entries-heading">
+        <h3 id="profile-entries-heading">Settings entries</h3>
+        <div class="prof-picker" id="profile-compare-box" hidden><label for="profile-compare">Compare with</label><select id="profile-compare"></select></div>
+        <p class="muted" id="profile-compare-note"></p>
+        <div class="prof-controls">
+          <label id="profile-section-label">Section<select id="profile-section"></select></label>
+          <label id="profile-raw-label" hidden>Raw page<input id="profile-raw-page" type="number" min="1" step="1"></label>
+          <label>Show<select id="profile-status">
+            <option value="all">All entries</option><option value="known">Documented or confirmed</option>
+            <option value="candidate">Needs confirmation</option><option value="unknown">Unmapped</option>
+          </select></label>
+          <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>
+        </div>
+        <div id="profile-counts" class="muted" aria-live="polite"></div>
+        <div id="profile-rows"></div>
+        <div class="prof-paging"><button type="button" class="btn-quiet" id="profile-prev">Previous</button><span id="profile-range"></span><button type="button" class="btn-quiet" id="profile-next">Next</button></div>
+      </section>
+    </div>
   </section>
 
   <div class="overlay" id="deliver-dialog" hidden>
@@ -594,24 +680,12 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     </div>
   </div>
 
-  <section class="full notes" aria-label="Where the numbers come from">
-    <div>
-      <h3>Camera and shutter count</h3>
-      <p>Read from every photo's EXIF with ExifTool (Sony keeps the count in encrypted maker notes). The history is saved in the NAS photo folder, in <code>.card-intake/shutter.sqlite</code>, so every computer running Card Intake shows the same graph. Rated life appears only for models with a published rating.</p>
-    </div>
-    <div>
-      <h3>Capture times</h3>
-      <p>Photos use EXIF DateTimeOriginal; Sony clips use the CreationDate in their XML sidecar. File dates are a last resort, because copying a card can change them.</p>
-    </div>
-    <div>
-      <h3>Card health</h3>
-      <p>CFexpress cards are NVMe drives with their own health log and serial number, whichever camera formatted them: a Nikon Z 9’s Type B card reads like a Sony card. When the reader shows the card as an NVMe drive (Thunderbolt or USB4, e.g. an MRW-G3 on a USB4 port), Windows reads both on insertion without admin rights. In a USB reader with a JMicron JMS583 bridge (e.g. a CHIPFANCIER CFexpress Type B reader), the app reads them through the bridge once Windows gives admin rights. Behind other USB bridges it takes smartctl and admin rights. macOS can’t read cards in USB readers. SD cards keep no health log.</p>
-    </div>
-  </section>
+
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="profile-page.js"></script>
 <script>
 (function () {
   "use strict";
@@ -2210,6 +2284,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       .finally(function () {
         run.active = false;
         if (run.result) state.lastImportId = run.result.started_at;
+        if (run.result && (run.result.profiles || []).length) pages.currentChanged();
         renderDesk();
         if (run.arm) {
           if (run.result && run.result.status === "complete") openLightroom(run.result, run.arm.trip ? null : 0, run.arm.trip, null);
@@ -3059,6 +3134,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   }
 
   /* ---------- Start ---------- */
+  var pages = window.mountIntakePages({ invoke: invoke, esc: esc, fmt: fmt, baseName: baseName,
+    imports: function () { return state.ledger.imports || []; }, importedPath: importedPath });
   renderDesk();
   $("#nas-path").addEventListener("input", function () { state.nasEdited = true; updateSummary(); });
   $("#nas-path").addEventListener("keydown", function (e) { if (e.key === "Enter") checkNas(); });

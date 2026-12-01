@@ -13,6 +13,7 @@ mod lightroom;
 mod log;
 mod not_mine;
 mod offline;
+mod profile_page;
 mod settings;
 
 use card_intake_core::{
@@ -1304,6 +1305,10 @@ fn main() {
             read_card,
             read_card_health,
             get_ledger,
+            profile_page::current_profiles,
+            profile_page::read_current_profile,
+            profile_page::compare_current_profiles,
+            profile_page::confirm_profile_mapping,
             get_settings,
             save_nas_root,
             check_nas,

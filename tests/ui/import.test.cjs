@@ -53,6 +53,10 @@ async function app(t, network = true, options = {}) {
     invoke: (command, args) => {
       calls.push({ command, args });
       switch (command) {
+        case 'current_profiles': return Promise.resolve(options.currentProfiles || []);
+        case 'read_current_profile': return options.readProfile(args);
+        case 'compare_current_profiles': return options.compareProfiles(args);
+        case 'confirm_profile_mapping': return options.confirmMapping(args.confirmation);
         case 'list_cards': return Promise.resolve(fixture.roots);
         case 'read_card':
           if (fixture.removedCard && fixture.removedCard.id === report.card_key) {
@@ -162,7 +166,8 @@ async function app(t, network = true, options = {}) {
     }
   } };
   if (options.ledger) Object.assign(fixture.ledger, options.ledger);
-  window.eval(window.document.querySelector('script').textContent);
+  window.eval(fs.readFileSync(path.join(__dirname, '../../ui/profile-page.js'), 'utf8'));
+  window.eval(window.document.querySelector('script:not([src])').textContent);
   await settle();
   const $ = selector => window.document.querySelector(selector);
   const type = (selector, value) => { $(selector).value = value; $(selector).dispatchEvent(new window.Event('input')); };
@@ -226,6 +231,62 @@ test('the card header lists distinct profile models safely and also handles unid
   assert.equal(a.$('#camera-tag b b'), null);
   const unknown = await app(t, true, { camera: null, profiles: [{ ...profile, model: null }] });
   assert.equal(unknown.$('#camera-tag').textContent, 'Camera settings on card');
+});
+
+test('the three pages switch without interrupting a running import', async t => {
+  const a = await app(t);
+  a.$('#start').click();
+  const request = a.fixture.request;
+  a.$('#tab-imports').click();
+  assert.equal(a.$('#page-intake').hidden, true);
+  assert.equal(a.$('#page-imports').hidden, false);
+  assert.ok(a.$('#page-imports').contains(a.$('#history')));
+  a.$('#tab-imports').dispatchEvent(new a.window.KeyboardEvent('keydown', {key:'ArrowRight',bubbles:true}));
+  await settle();
+  assert.equal(a.$('#tab-profiles').getAttribute('aria-selected'), 'true');
+  assert.match(a.$('#profile-state').textContent, /No current profiles/);
+  a.$('#tab-intake').click();
+  a.fixture.finish(result());
+  await settle();
+  assert.equal(a.fixture.request, request);
+  assert.match(a.$('#done').textContent, /Import complete/);
+  assert.equal(a.$('#page-intake').hidden, false);
+});
+
+test('profiles open the latest cached slot, page and filter entries, compare and save a checked mapping', async t => {
+  const slots = [{key:'new',modified:'2026-12-01',size:100},{key:'old',modified:'2026-11-30',size:90}];
+  let saved;
+  const a = await app(t,true,{
+    currentProfiles:slots,
+    readProfile:async ({key,section}) => ({
+      profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',model:'Test',fields:[['Firmware','1.00']]},
+      path:'current/' + key,mapping_path:'profile/mapping.json',digest:'current-digest',layout:'known-layout',raw_pages:0,section,
+      sections:[{name:'Global',count:33},{name:'Memory 1',count:1}],total:34,highlights:[],
+      rows:Array.from({length:section ? 1 : 33},(_,i)=>({id:'0x' + (1000+i).toString(16),offset:100+i,raw:'01',size:1,count:1,preview:'1',
+        fields:saved && i===32 ? [[saved.name,saved.value]] : [],source:saved && i===32 ? 'Local mapping':'',status:saved && i===32 ? 'confirmed':'unknown'}))
+    }),
+    confirmMapping:async confirmation=>{saved=confirmation;},
+    compareProfiles:async ()=>({counts:[1,0],previous:{132:'00'}})
+  });
+  a.$('#tab-profiles').click(); await settle();
+  assert.deepEqual(a.last('read_current_profile'),{key:'new',section:0});
+  assert.equal(a.window.document.querySelectorAll('.prof-row').length,30);
+  a.$('#profile-next').click(); assert.equal(a.window.document.querySelectorAll('.prof-row').length,3);
+  a.$('#profile-compare').value='old';
+  a.$('#profile-compare').dispatchEvent(new a.window.Event('change')); await settle();
+  assert.match(a.$('#profile-compare-note').textContent,/1 record differs across all sections/);
+  assert.equal(a.window.document.querySelectorAll('.prof-row').length,1);
+  const row=a.$('.prof-row'); row.open=true; row.dispatchEvent(new a.window.Event('toggle'));
+  assert.match(row.textContent,/Previous raw bytes00/);
+  const form=row.querySelector('form');
+  form.elements.setting.value='My <setting>'; form.elements.observed.value='On';
+  form.dispatchEvent(new a.window.Event('submit',{bubbles:true,cancelable:true})); await settle();
+  assert.deepEqual(plain(saved),{key:'new',digest:'current-digest',section:0,offset:132,name:'My <setting>',value:'On'});
+  assert.match(a.$('#profile-rows').textContent,/Confirmed on camera/);
+  assert.equal(a.$('#profile-rows setting'),null);
+  a.type('#profile-search','no such menu'); assert.match(a.$('#profile-rows').textContent,/No entries match/);
+  a.$('#profile-section').value='1';a.$('#profile-section').dispatchEvent(new a.window.Event('change'));await settle();
+  assert.deepEqual(a.last('read_current_profile'),{key:'new',section:1});
 });
 
 test('Deliver has its own button beside Finish/Reopen and works with open and uncreated catalogs', async t => {

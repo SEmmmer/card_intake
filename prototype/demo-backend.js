@@ -735,10 +735,27 @@
       cancelled: job.cancel, cameras: camerasResponse() };
   }
 
+  var demoProfile = { key: "model-demo/SONY/CAMSET/CAMSET01.DAT", source: "SONY/CAMSET/CAMSET01.DAT",
+    path: "Demo/profile/current/model-demo/SONY/CAMSET/CAMSET01.DAT", size: 86, modified: "2026-11-06T18:00:00" };
+  var demoEntries = [
+    { id: "0x0001", offset: 72, size: 1, count: 1, raw: "01", preview: "1", status: "documented", fields: [["Image size","Large"]], source: "Demo mapping" },
+    { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
+  ];
   /* ---------- The app's commands ---------- */
   function invoke(command, args) {
     args = args || {};
     switch (command) {
+      case "current_profiles": return Promise.resolve([copy(demoProfile)]);
+      case "read_current_profile":
+        return Promise.resolve({ profile: { source: demoProfile.source, size: demoProfile.size, model: "Demo camera", kind: "Camera settings",
+          fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: demoProfile.path, mapping_path: "Demo/profile/mapping.json",
+          digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+      case "confirm_profile_mapping": {
+        var change = args.confirmation, row = demoEntries.find(function (r) { return r.offset === change.offset; });
+        if (!row || change.digest !== "demo") return Promise.reject("Unknown demo entry.");
+        row.status = "confirmed"; row.fields = [[change.name,change.value]]; row.source = "Local mapping";
+        return Promise.resolve();
+      }
       case "list_cards":
         return Promise.resolve(roots.map(function (r) { return { root: r, id: reports[r].volume.id, has_sony_video: r === CF }; }));
       case "eject_card":

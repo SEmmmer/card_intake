@@ -1,0 +1,10 @@
+{
+  "model": "ILCE-7RM6",
+  "firmware": "1.00",
+  "layout": "53b807ba805bed8f9ce730180edbc30d2d4a8d6251f189285a7171c7bb53360f",
+  "global": [
+    { "id": 2928, "size": 4, "count": 1, "name": "Still photo filename prefix", "encoding": "text", "status": "confirmed", "source": "Camera owner, 2026-12-01" },
+    { "id": 6749, "size": 10, "count": 10, "name": "Still memory names", "encoding": "slots", "status": "documented", "source": "https://www.amustard.com/underwater-settings-for-sony-a7r-vi/" },
+    { "id": 6759, "size": 10, "count": 10, "name": "Movie memory names", "encoding": "slots", "status": "confirmed", "source": "Camera owner, 2026-12-01" }
+  ]
+}

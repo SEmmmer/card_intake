@@ -15,6 +15,7 @@ const read = file => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 function build() {
   const page = read(path.join(ROOT, 'ui', 'index.html'));
   const backend = read(path.join(__dirname, 'demo-backend.js')).trimEnd();
+  const profilePage = read(path.join(ROOT, 'ui', 'profile-page.js')).trimEnd();
   const app = '\n<script>\n';
   const at = page.indexOf(app);
   if (at < 0 || page.indexOf(app, at + 1) >= 0) throw new Error('ui/index.html should have exactly one inline <script>');
@@ -22,7 +23,8 @@ function build() {
     'prototype/build-demo.cjs: edit those, then run node prototype/build-demo.cjs. -->\n';
   if (!page.startsWith('<!DOCTYPE html>\n')) throw new Error('ui/index.html should start with <!DOCTYPE html>');
   return '<!DOCTYPE html>\n' + notice +
-    page.slice('<!DOCTYPE html>\n'.length, at).replace('<title>Card Intake</title>', '<title>Card Intake demo</title>') +
+    page.slice('<!DOCTYPE html>\n'.length, at).replace('<title>Card Intake</title>', '<title>Card Intake demo</title>')
+      .replace('<script src="profile-page.js"></script>', () => '<script>\n' + profilePage + '\n</script>') +
     '\n<script>\n' + backend + '\n</script>' + page.slice(at);
 }
 
