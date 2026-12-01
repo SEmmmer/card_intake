@@ -2,7 +2,7 @@
 //! the owner's five identified movie memories. Section numbers are one-based.
 use super::{BODY, Meaning, Record, Scope, Status, records};
 
-const PUBLIC: &str = "https://www.amustard.com/underwater-settings-for-sony-a7r-vi/";
+pub(super) const PUBLIC: &str = "https://www.amustard.com/underwater-settings-for-sony-a7r-vi/";
 const MOVIE_SOURCE: &str =
     "Owner-identified movie memories and the recording formats and frame rates in their titles";
 const STILL: [usize; 10] = [1, 2, 3, 13, 14, 15, 16, 17, 18, 19];
@@ -72,28 +72,43 @@ fn exposure(r: Record<'_>, section: usize) -> Option<String> {
 }
 
 fn movie_value(r: Record<'_>) -> Option<Meaning> {
-    let (name, value) = match (r.id, r.size, r.count, r.data) {
-        (0x0216, 1, 1, [raw]) => (
-            "Movie resolution",
-            match raw {
+    match (r.id, r.size, r.count, r.data) {
+        (0x0216, 1, 1, [raw]) => {
+            let resolution = match raw {
                 5 => "8K",
                 6 | 9 => "4K",
                 8 => "Full HD",
                 _ => return None,
-            },
-        ),
-        (0x18c5, 4, 1, bytes) => (
-            "Recording frame rate",
-            match u32::from_le_bytes(bytes.try_into().ok()?) {
+            };
+            let group = BODY.usb_groups.iter().find(|g| g.ids == [r.id])?;
+            let format = group.values.get(&records::hex(r.data))?;
+            let mut result = inference("Movie resolution", resolution.into(), MOVIE_SOURCE);
+            result
+                .fields
+                .push(("Movie file format".into(), format.clone()));
+            result.source = format!("{MOVIE_SOURCE} · {}", group.source());
+            Some(result)
+        }
+        (0x18c5, 4, 1, bytes) => {
+            let rate = match u32::from_le_bytes(bytes.try_into().ok()?) {
                 1 => "60p",
                 3 => "30p",
                 7 => "120p",
                 _ => return None,
-            },
-        ),
+            };
+            Some(inference("Recording frame rate", rate.into(), MOVIE_SOURCE))
+        }
+        _ => None,
+    }
+}
+
+fn exposure_mode(r: Record<'_>) -> Option<Meaning> {
+    let value = match (r.id, r.size, r.count, r.data) {
+        (0x0ba3, 1, 1, [2]) => "Aperture priority",
+        (0x0ba3, 1, 1, [4]) => "Manual",
         _ => return None,
     };
-    Some(inference(name, value.into(), MOVIE_SOURCE))
+    Some(inference("Saved exposure mode", value.into(), PUBLIC))
 }
 
 fn memory_group(name: &str) -> bool {
@@ -107,12 +122,27 @@ fn memory_group(name: &str) -> bool {
             | "Color space"
             | "Shutter type"
             | "Live view setting effect"
+            | "Creative Look"
     )
 }
 
 pub(in crate::profiles) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     if !scope.matches_body() {
         return None;
+    }
+    if scope.section == 0 && matches!((r.id, r.size, r.count), (0x1a71 | 0x1a7b, 10, 10)) {
+        let names = r
+            .data
+            .chunks_exact(10)
+            .enumerate()
+            .map(|(i, b)| format!("MR{} · {}", i + 1, records::text(b).unwrap_or("—")))
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Some(inference(
+            "Additional memory titles (shooting mode unresolved)",
+            names,
+            "Four consecutive ten-title tables match the camera's four shooting modes. The two remaining tables were empty in both same-model samples.",
+        ));
     }
     if scope.section == 0 && (r.id, r.size, r.count) == (0x0186, 320, 40) {
         let blocks: Vec<_> = (1..=40)
@@ -133,6 +163,9 @@ pub(in crate::profiles) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Mea
     if kind == "Movie" {
         return movie_value(r);
     }
+    if let Some(mode) = exposure_mode(r) {
+        return Some(mode);
+    }
     if (r.size, r.count) != (1, 1) {
         return None;
     }
@@ -144,6 +177,9 @@ pub(in crate::profiles) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Mea
             .iter()
             .find(|g| memory_group(&g.name) && g.ids.contains(&r.id))?;
         if group.ids.len() == 1 {
+            if group.name == "Creative Look" && !matches!(r.data, [0] | [10]) {
+                return None;
+            }
             let value = group.values.get(&records::hex(r.data))?;
             return Some(inference(&group.name, value.clone(), PUBLIC));
         }
@@ -177,6 +213,7 @@ pub(in crate::profiles) fn highlights(
         out.extend(rows.iter().filter_map(|&r| movie_value(r)));
         return out;
     }
+    out.extend(rows.iter().filter_map(|&r| exposure_mode(r)));
     let lookup = |ids: &[u16]| -> Option<Vec<u8>> {
         ids.iter()
             .map(|id| {
@@ -194,6 +231,7 @@ pub(in crate::profiles) fn highlights(
         // Only Wide was independently identified in these saved focus-area records.
         if (group.name == "Focus area" && bytes.iter().any(|&b| b != 0))
             || (group.name == "Focus mode" && bytes.iter().any(|&b| b != 2))
+            || (group.name == "Creative Look" && !matches!(bytes.as_slice(), [0] | [10]))
         {
             continue;
         }
@@ -211,12 +249,12 @@ pub(in crate::profiles) fn highlights(
         && let [a, b, c] = bytes.as_slice()
         && a == b
         && a == c
-        && (17..=23).contains(a)
+        && *a <= 74
     {
         out.push(inference(
             "Stored color temperature",
             format!("{} K", 2500 + 100 * u16::from(*a)),
-            PUBLIC,
+            "The three saved-memory values agree. The public still memories support 4200–4800 K. USB measurements of the global color-temperature setting support 2500–9900 K in 100 K steps.",
         ));
     }
     out

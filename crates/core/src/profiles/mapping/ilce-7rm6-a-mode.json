@@ -1,0 +1,869 @@
+[
+  {
+    "name": "AF illuminator",
+    "ptp": "0xD1AB",
+    "ids": [922],
+    "values": {"01": "Off", "00": "Auto"}
+  },
+  {
+    "name": "AF in focus magnification",
+    "ptp": "0xD1BA",
+    "ids": [972],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "AF tracking for speed changes",
+    "ptp": "0xD2AD",
+    "ids": [5810],
+    "values": {"00": "Stable", "01": "Standard", "02": "Responsive"}
+  },
+  {
+    "name": "AF with shutter",
+    "ptp": "0xD1AD",
+    "ids": [926],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Airplane recognition sensitivity",
+    "ptp": "0xD1F9",
+    "ids": [4563],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Airplane tracking persistence",
+    "ptp": "0xD1F8",
+    "ids": [4561],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Airplane tracking shift range",
+    "ptp": "0xD1F7",
+    "ids": [4559],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Animal recognition parts",
+    "ptp": "0xD1EC",
+    "ids": [4250],
+    "values": {"00": "Eye/head/body", "01": "Eye/head", "02": "Eye"}
+  },
+  {
+    "name": "Animal recognition sensitivity",
+    "ptp": "0xD1EB",
+    "ids": [4248],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Animal tracking persistence",
+    "ptp": "0xD1EA",
+    "ids": [4246],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Animal tracking shift range",
+    "ptp": "0xD1E9",
+    "ids": [4244],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Animal/bird recognition parts",
+    "ptp": "0xD1E8",
+    "ids": [4545],
+    "values": {"00": "Eye/head/body", "01": "Eye/head", "02": "Eye", "03": "Follow individual settings"}
+  },
+  {
+    "name": "Animal/bird recognition priority",
+    "ptp": "0xD1E7",
+    "ids": [4242],
+    "values": {"00": "Auto", "01": "Animal priority", "02": "Bird priority"}
+  },
+  {
+    "name": "Anti-flicker shooting",
+    "ptp": "0xD133",
+    "ids": [763],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Aperture drive in AF",
+    "ptp": "0xD1AC",
+    "ids": [924],
+    "values": {"01": "Standard", "00": "Focus priority", "02": "Silent priority"}
+  },
+  {
+    "name": "APS-C/Super 35mm",
+    "ptp": "0xD1C7",
+    "ids": [668, 3752, 3754, 3756],
+    "values": {"02040404": "Off", "00000000": "On", "01040404": "Auto"}
+  },
+  {
+    "name": "Audio signal volume",
+    "ptp": "0xD1B1",
+    "ids": [5028],
+    "values": {"05": "0", "03": "2", "02": "3", "00": "5"},
+    "inferred": {"04": "1", "01": "4"}
+  },
+  {
+    "name": "Audio signals",
+    "ptp": "0xD17E",
+    "ids": [1186],
+    "values": {"03": "Off", "00": "On", "02": "Shutter only", "01": "On except shutter"}
+  },
+  {
+    "name": "Auto framing crop level",
+    "ptp": "0xD0CD",
+    "ids": [4686],
+    "values": {"02": "Small crop level", "01": "Medium crop level", "00": "Large crop level"}
+  },
+  {
+    "name": "Auto framing movie recording / streaming",
+    "ptp": "0xD153",
+    "ids": [4692],
+    "values": {"01": "Do not crop", "00": "Crop"}
+  },
+  {
+    "name": "Auto ISO lower limit",
+    "ptp": "0xD1B6",
+    "ids": [3636, 3638],
+    "values": {"0505": "ISO 100", "1414": "ISO 3200", "1E1E": "ISO 32000", "2323": "ISO 102400"},
+    "inferred": {"0606": "ISO 125", "0707": "ISO 160", "0808": "ISO 200", "0909": "ISO 250", "0A0A": "ISO 320", "0B0B": "ISO 400", "0C0C": "ISO 500", "0D0D": "ISO 640", "0E0E": "ISO 800", "0F0F": "ISO 1000", "1010": "ISO 1250", "1111": "ISO 1600", "1212": "ISO 2000", "1313": "ISO 2500", "1515": "ISO 4000", "1616": "ISO 5000", "1717": "ISO 6400", "1818": "ISO 8000", "1919": "ISO 10000", "1A1A": "ISO 12800", "1B1B": "ISO 16000", "1C1C": "ISO 20000", "1D1D": "ISO 25600", "1F1F": "ISO 40000", "2020": "ISO 51200", "2121": "ISO 64000", "2222": "ISO 80000"}
+  },
+  {
+    "name": "Auto ISO upper limit",
+    "ptp": "0xD1B7",
+    "ids": [3642, 3644],
+    "values": {"0505": "ISO 100", "1414": "ISO 3200", "1E1E": "ISO 32000", "2323": "ISO 102400"},
+    "inferred": {"0606": "ISO 125", "0707": "ISO 160", "0808": "ISO 200", "0909": "ISO 250", "0A0A": "ISO 320", "0B0B": "ISO 400", "0C0C": "ISO 500", "0D0D": "ISO 640", "0E0E": "ISO 800", "0F0F": "ISO 1000", "1010": "ISO 1250", "1111": "ISO 1600", "1212": "ISO 2000", "1313": "ISO 2500", "1515": "ISO 4000", "1616": "ISO 5000", "1717": "ISO 6400", "1818": "ISO 8000", "1919": "ISO 10000", "1A1A": "ISO 12800", "1B1B": "ISO 16000", "1C1C": "ISO 20000", "1D1D": "ISO 25600", "1F1F": "ISO 40000", "2020": "ISO 51200", "2121": "ISO 64000", "2222": "ISO 80000"}
+  },
+  {
+    "name": "Auto review",
+    "ptp": "0xD17D",
+    "ids": [1180],
+    "values": {"03": "Off", "02": "2 seconds", "01": "5 seconds", "00": "10 seconds"}
+  },
+  {
+    "name": "Auto white balance fine adjustment · amber/blue",
+    "ptp": "0xD21C",
+    "ids": [3171, 3795],
+    "values": {"A8E4FFFFA8E4FFFF": "B7", "0000000000000000": "0", "581B0000581B0000": "A7"},
+    "shapes": {"3171": [4, 1], "3795": [4, 1]},
+    "inferred": {"9CE6FFFF9CE6FFFF": "B6.5", "90E8FFFF90E8FFFF": "B6", "84EAFFFF84EAFFFF": "B5.5", "78ECFFFF78ECFFFF": "B5", "6CEEFFFF6CEEFFFF": "B4.5", "60F0FFFF60F0FFFF": "B4", "54F2FFFF54F2FFFF": "B3.5", "48F4FFFF48F4FFFF": "B3", "3CF6FFFF3CF6FFFF": "B2.5", "30F8FFFF30F8FFFF": "B2", "24FAFFFF24FAFFFF": "B1.5", "18FCFFFF18FCFFFF": "B1", "0CFEFFFF0CFEFFFF": "B0.5", "F4010000F4010000": "A0.5", "E8030000E8030000": "A1", "DC050000DC050000": "A1.5", "D0070000D0070000": "A2", "C4090000C4090000": "A2.5", "B80B0000B80B0000": "A3", "AC0D0000AC0D0000": "A3.5", "A00F0000A00F0000": "A4", "9411000094110000": "A4.5", "8813000088130000": "A5", "7C1500007C150000": "A5.5", "7017000070170000": "A6", "6419000064190000": "A6.5"}
+  },
+  {
+    "name": "Auto white balance fine adjustment · green/magenta",
+    "ptp": "0xD210",
+    "ids": [3201, 3851],
+    "values": {"A8E4FFFFA8E4FFFF": "M7", "0000000000000000": "0", "581B0000581B0000": "G7"},
+    "shapes": {"3201": [4, 1], "3851": [4, 1]},
+    "inferred": {"A2E5FFFFA2E5FFFF": "M6.75", "9CE6FFFF9CE6FFFF": "M6.5", "96E7FFFF96E7FFFF": "M6.25", "90E8FFFF90E8FFFF": "M6", "8AE9FFFF8AE9FFFF": "M5.75", "84EAFFFF84EAFFFF": "M5.5", "7EEBFFFF7EEBFFFF": "M5.25", "78ECFFFF78ECFFFF": "M5", "72EDFFFF72EDFFFF": "M4.75", "6CEEFFFF6CEEFFFF": "M4.5", "66EFFFFF66EFFFFF": "M4.25", "60F0FFFF60F0FFFF": "M4", "5AF1FFFF5AF1FFFF": "M3.75", "54F2FFFF54F2FFFF": "M3.5", "4EF3FFFF4EF3FFFF": "M3.25", "48F4FFFF48F4FFFF": "M3", "42F5FFFF42F5FFFF": "M2.75", "3CF6FFFF3CF6FFFF": "M2.5", "36F7FFFF36F7FFFF": "M2.25", "30F8FFFF30F8FFFF": "M2", "2AF9FFFF2AF9FFFF": "M1.75", "24FAFFFF24FAFFFF": "M1.5", "1EFBFFFF1EFBFFFF": "M1.25", "18FCFFFF18FCFFFF": "M1", "12FDFFFF12FDFFFF": "M0.75", "0CFEFFFF0CFEFFFF": "M0.5", "06FFFFFF06FFFFFF": "M0.25", "FA000000FA000000": "G0.25", "F4010000F4010000": "G0.5", "EE020000EE020000": "G0.75", "E8030000E8030000": "G1", "E2040000E2040000": "G1.25", "DC050000DC050000": "G1.5", "D6060000D6060000": "G1.75", "D0070000D0070000": "G2", "CA080000CA080000": "G2.25", "C4090000C4090000": "G2.5", "BE0A0000BE0A0000": "G2.75", "B80B0000B80B0000": "G3", "B20C0000B20C0000": "G3.25", "AC0D0000AC0D0000": "G3.5", "A60E0000A60E0000": "G3.75", "A00F0000A00F0000": "G4", "9A1000009A100000": "G4.25", "9411000094110000": "G4.5", "8E1200008E120000": "G4.75", "8813000088130000": "G5", "8214000082140000": "G5.25", "7C1500007C150000": "G5.5", "7616000076160000": "G5.75", "7017000070170000": "G6", "6A1800006A180000": "G6.25", "6419000064190000": "G6.5", "5E1A00005E1A0000": "G6.75"}
+  },
+  {
+    "name": "Automatic recognition targets",
+    "ptp": "0xD234",
+    "ids": [6260],
+    "values": {"010101010100": "Human, Animal, Bird, Insect, Car/train", "010101010001": "Human, Animal, Bird, Insect, Airplane", "010101000101": "Human, Animal, Bird, Car/train, Airplane", "010100010101": "Human, Animal, Insect, Car/train, Airplane", "010001010101": "Human, Bird, Insect, Car/train, Airplane", "000101010101": "Animal, Bird, Insect, Car/train, Airplane", "010101010101": "Human, Animal, Bird, Insect, Car/train, Airplane"},
+    "shapes": {"6260": [1, 6]},
+    "flags": ["Human", "Animal", "Bird", "Insect", "Car/train", "Airplane"]
+  },
+  {
+    "name": "Bird recognition parts",
+    "ptp": "0xD1F0",
+    "ids": [4258],
+    "values": {"00": "Eye/head/body", "01": "Eye/head", "02": "Eye"}
+  },
+  {
+    "name": "Bird recognition sensitivity",
+    "ptp": "0xD1EF",
+    "ids": [4256],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Bird tracking persistence",
+    "ptp": "0xD1EE",
+    "ids": [4254],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Bird tracking shift range",
+    "ptp": "0xD1ED",
+    "ids": [4252],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Bulb timer",
+    "ptp": "0xD2A4",
+    "ids": [4234],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Bulb timer duration",
+    "ptp": "0xD2A5",
+    "ids": [4522],
+    "values": {"02000000": "2 s", "3C000000": "60 s", "C3010000": "451 s", "84030000": "900 s"},
+    "shapes": {"4522": [4, 1]},
+    "scale": {"min": 2, "max": 900, "unit": " s"}
+  },
+  {
+    "name": "Car/train recognition sensitivity",
+    "ptp": "0xD1F6",
+    "ids": [4557],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Car/train tracking persistence",
+    "ptp": "0xD1F5",
+    "ids": [4555],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Car/train tracking shift range",
+    "ptp": "0xD1F4",
+    "ids": [4553],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Chromatic aberration compensation",
+    "ptp": "0xD1A3",
+    "ids": [680],
+    "values": {"01": "Off", "00": "Auto"}
+  },
+  {
+    "name": "Continuous shooting speed boost",
+    "ptp": "0xD12F",
+    "ids": [5049],
+    "values": {"06": "5 images/s", "04": "15 images/s", "02": "30 images/s"},
+    "inferred": {"03": "20 images/s", "05": "10 images/s"}
+  },
+  {
+    "name": "Creative Look",
+    "ptp": "0xD0FA",
+    "ids": [902],
+    "values": {"00": "ST (Standard)", "01": "PT (Portrait)", "02": "NT (Neutral)", "03": "VV (Vivid)", "04": "VV2 (Vivid 2)", "05": "FL (Film)", "08": "IN (Instant)", "09": "SH (Soft Highkey)", "0A": "BW (Black & White)", "0B": "SE (Sepia)", "06": "FL2 (Film 2)", "07": "FL3 (Film 3)"}
+  },
+  {
+    "name": "Custom white balance capture area size",
+    "ptp": "0xD135",
+    "ids": [5248],
+    "values": {"02": "Small", "01": "Medium", "00": "Large"}
+  },
+  {
+    "name": "Display LUT",
+    "ptp": "0xD04D",
+    "ids": [4232],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Distortion compensation",
+    "ptp": "0xD1A4",
+    "ids": [682],
+    "values": {"01": "Off", "00": "Auto"}
+  },
+  {
+    "name": "Drive mode",
+    "ptp": "0x5013",
+    "ids": [715, 5455],
+    "values": {"0000": "Single", "0507": "Self-timer (single)", "0708": "Self-timer (continuous)", "0102": "Continuous Hi", "0101": "Continuous Hi+", "0104": "Continuous Lo", "0103": "Continuous Mid"}
+  },
+  {
+    "name": "Electronic front curtain shutter",
+    "ptp": "0xD170",
+    "ids": [757],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Electronic shutter continuous speed · Hi",
+    "ptp": "0xD163",
+    "ids": [717],
+    "values": {"06": "5 images/s", "04": "15 images/s", "03": "20 images/s", "02": "30 images/s"},
+    "inferred": {"05": "10 images/s"}
+  },
+  {
+    "name": "Electronic shutter continuous speed · Hi+",
+    "ptp": "0xD162",
+    "ids": [5041],
+    "values": {"06": "5 images/s", "04": "15 images/s", "02": "30 images/s"},
+    "inferred": {"03": "20 images/s", "05": "10 images/s"}
+  },
+  {
+    "name": "Electronic shutter continuous speed · Lo",
+    "ptp": "0xD165",
+    "ids": [721],
+    "values": {"06": "5 images/s", "04": "15 images/s", "02": "30 images/s"},
+    "inferred": {"03": "20 images/s", "05": "10 images/s"}
+  },
+  {
+    "name": "Electronic shutter continuous speed · Mid",
+    "ptp": "0xD164",
+    "ids": [719],
+    "values": {"06": "5 images/s", "04": "15 images/s", "02": "30 images/s"},
+    "inferred": {"03": "20 images/s", "05": "10 images/s"}
+  },
+  {
+    "name": "Exposure bracket order",
+    "ptp": "0xD166",
+    "ids": [729],
+    "values": {"00": "0 → − → +", "01": "− → 0 → +"}
+  },
+  {
+    "name": "Face priority in multi metering",
+    "ptp": "0xD1E5",
+    "ids": [871],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Finder/monitor selection",
+    "ptp": "0xD048",
+    "ids": [1167],
+    "values": {"01": "Auto", "06": "Viewfinder (manual)", "07": "Monitor (manual)", "02": "Auto 2"}
+  },
+  {
+    "name": "First frame of group rating",
+    "ptp": "0xD18C",
+    "ids": [5036],
+    "values": {"00": "Off", "02": "1 star", "03": "2 stars", "04": "3 stars", "05": "4 stars", "06": "5 stars"}
+  },
+  {
+    "name": "Flash compensation",
+    "ptp": "0xD200",
+    "ids": [878],
+    "values": {"00": "-3 EV", "0C": "0 EV", "18": "+3 EV"},
+    "inferred": {"01": "-2.7 EV", "03": "-2.3 EV", "04": "-2 EV", "05": "-1.7 EV", "07": "-1.3 EV", "08": "-1 EV", "09": "-0.7 EV", "0B": "-0.3 EV", "0D": "+0.3 EV", "0F": "+0.7 EV", "10": "+1 EV", "11": "+1.3 EV", "13": "+1.7 EV", "14": "+2 EV", "15": "+2.3 EV", "17": "+2.7 EV"}
+  },
+  {
+    "name": "Flash mode",
+    "ptp": "0x500C",
+    "ids": [876],
+    "values": {"02": "Fill-flash", "03": "Slow sync", "05": "Rear sync"}
+  },
+  {
+    "name": "Focus area",
+    "ptp": "0xD22C",
+    "ids": [935, 3746, 3748, 3750, 3968, 3970, 3972, 3974, 3976, 3978, 3980, 3982, 3984, 4163, 4165, 4167, 4169, 4171, 4173, 4175, 4177, 4179],
+    "values": {"00000000000000000000000000000000000000000000": "Wide", "01010101010101010101010101010101010101010101": "Zone", "02020202020202020202020202020202020202020202": "Center", "03030303070707070707070707070707070707070707": "Spot XS"},
+    "source_url": "https://helpguide.sony.net/ilc/2620/v1/en/contents/0405C_autofocus_area.html"
+  },
+  {
+    "name": "Focus bracket first-frame exposure lock",
+    "ptp": "0xD168",
+    "ids": [4482],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Focus bracket number of shots",
+    "ptp": "0xD2A1",
+    "ids": [4488],
+    "values": {"02000000": "2 shots", "03000000": "3 shots", "96000000": "150 shots", "2B010000": "299 shots"},
+    "shapes": {"4488": [4, 1]},
+    "scale": {"min": 2, "max": 299, "unit": " shots"}
+  },
+  {
+    "name": "Focus bracket order",
+    "ptp": "0xD167",
+    "ids": [4480],
+    "values": {"01": "0 → − → +", "00": "0 → +"}
+  },
+  {
+    "name": "Focus bracket shooting interval",
+    "ptp": "0xD169",
+    "ids": [4484],
+    "values": {"01": "1 s", "04": "5 s", "00": "Shortest"}
+  },
+  {
+    "name": "Focus bracket step width",
+    "ptp": "0xD2A2",
+    "ids": [4490],
+    "values": {"01000000": "1", "04000000": "4", "05000000": "5", "0A000000": "10"},
+    "shapes": {"4490": [4, 1]},
+    "scale": {"min": 1, "max": 10, "unit": ""}
+  },
+  {
+    "name": "Focus magnification time",
+    "ptp": "0xD17B",
+    "ids": [968, 2934],
+    "values": {"0000": "2 s", "0101": "5 s", "0202": "No limit"}
+  },
+  {
+    "name": "Focus mode",
+    "ptp": "0x500A",
+    "ids": [912, 3632, 3634],
+    "values": {"060606": "MF", "000000": "AF-S", "020202": "AF-C", "010101": "AF-A", "040404": "DMF"}
+  },
+  {
+    "name": "Framing operation mode",
+    "ptp": "0xD124",
+    "ids": [4688],
+    "values": {"01": "Auto start", "00": "Start when tracking"},
+    "inference_source": "The two start modes match the α1 II Framing Oper. Mode table (0x1172). The two timing labels follow that table and are unverified on this body.",
+    "from_profiles": {"03": "Auto start (30 s switching)", "02": "Auto start (15 s switching)"}
+  },
+  {
+    "name": "Framing tracking speed",
+    "ptp": "0xD0CE",
+    "ids": [4690],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Full-time DMF",
+    "ptp": "0xD1AE",
+    "ids": [4236],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Gamma display assist",
+    "ptp": "0xD1FE",
+    "ids": [1175],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Gamma display assist type",
+    "ptp": "0xD1FF",
+    "ids": [1176],
+    "values": {"00": "Auto", "02": "S-Log3 → 709(800%)", "03": "HLG (BT.2020)", "04": "HLG (709)"}
+  },
+  {
+    "name": "Grid line display",
+    "ptp": "0xD1DE",
+    "ids": [104],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Human tracking shift range",
+    "ptp": "0xD1E6",
+    "ids": [4240],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Initial focus magnification",
+    "ptp": "0xD1BD",
+    "ids": [970],
+    "values": {"00": "1.0×", "01": "4.9×"}
+  },
+  {
+    "name": "Insect recognition sensitivity",
+    "ptp": "0xD1F3",
+    "ids": [4551],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Insect tracking persistence",
+    "ptp": "0xD1F2",
+    "ids": [4549],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Insect tracking shift range",
+    "ptp": "0xD1F1",
+    "ids": [4547],
+    "values": {"00": "1", "02": "3", "04": "5"},
+    "inferred": {"01": "2", "03": "4"}
+  },
+  {
+    "name": "Interval between shots",
+    "ptp": "0xD16B",
+    "ids": [3157],
+    "values": {"01000000": "1 s", "06000000": "6 s", "1E000000": "30 s", "3C000000": "60 s"},
+    "shapes": {"3157": [4, 1]},
+    "scale": {"min": 1, "max": 60, "unit": " s"}
+  },
+  {
+    "name": "Interval shooting AE tracking sensitivity",
+    "ptp": "0xD16D",
+    "ids": [733],
+    "values": {"02": "Low", "01": "Mid", "00": "High"}
+  },
+  {
+    "name": "Interval shooting interval priority",
+    "ptp": "0xD16F",
+    "ids": [741],
+    "values": {"00": "Off", "01": "On"}
+  },
+  {
+    "name": "Interval shooting number of shots",
+    "ptp": "0xD16C",
+    "ids": [3159],
+    "values": {"01000000": "1 shots", "C8000000": "200 shots", "88130000": "5000 shots", "0F270000": "9999 shots"},
+    "shapes": {"3159": [4, 1]},
+    "scale": {"min": 1, "max": 9999, "unit": " shots"}
+  },
+  {
+    "name": "Interval shooting shutter type",
+    "ptp": "0xD16E",
+    "ids": [737],
+    "values": {"00": "Mechanical", "01": "Electronic"}
+  },
+  {
+    "name": "Interval shooting start delay",
+    "ptp": "0xD16A",
+    "ids": [3161],
+    "values": {"01000000": "1 s", "05000000": "5 s", "B80B0000": "3000 s", "6F170000": "5999 s"},
+    "shapes": {"3161": [4, 1]},
+    "scale": {"min": 1, "max": 5999, "unit": " s"}
+  },
+  {
+    "name": "ISO AUTO minimum shutter speed",
+    "ptp": "0xD176",
+    "ids": [843],
+    "values": {"10": "1/4 s", "0A": "1/250 s", "05": "1/8000 s", "17": "30 s", "00": "Preset (automatic)"},
+    "inferred": {"06": "1/4000 s", "07": "1/2000 s", "08": "1/1000 s", "09": "1/500 s", "0B": "1/125 s", "0C": "1/60 s", "0D": "1/30 s", "0E": "1/15 s", "0F": "1/8 s", "11": "1/2 s", "12": "1 s", "13": "2 s", "14": "4 s", "15": "8 s", "16": "15 s"}
+  },
+  {
+    "name": "ISO AUTO minimum shutter speed preset",
+    "ptp": "0xD177",
+    "ids": [1255],
+    "values": {"00": "Slower", "01": "Slow", "02": "Standard", "03": "Fast", "04": "Faster"}
+  },
+  {
+    "name": "JPEG/HEIF image size",
+    "ptp": "0xD203",
+    "ids": [504, 506],
+    "values": {"0000": "Large", "0101": "Medium", "0202": "Small"}
+  },
+  {
+    "name": "JPEG/HEIF quality",
+    "ptp": "0xD252",
+    "ids": [500, 502],
+    "values": {"0000": "Extra fine", "0101": "Fine", "0202": "Standard", "0303": "Light"}
+  },
+  {
+    "name": "JPEG/HEIF switch",
+    "ptp": "0xD287",
+    "ids": [494, 508, 520],
+    "values": {"000101": "JPEG", "020202": "HEIF (4:2:2)", "010202": "HEIF (4:2:0)"}
+  },
+  {
+    "name": "Lens shading compensation",
+    "ptp": "0xD1A2",
+    "ids": [678],
+    "values": {"02": "Off", "00": "Auto", "01": "Low"}
+  },
+  {
+    "name": "Manual monitor brightness",
+    "ptp": "0xD1FC",
+    "ids": [82],
+    "values": {"00": "-2", "02": "0", "04": "+2"},
+    "inferred": {"01": "-1", "03": "+1"}
+  },
+  {
+    "name": "Manual SteadyShot focal length",
+    "ptp": "0xD193",
+    "ids": [788],
+    "values": {"00": "8 mm", "17": "55 mm", "2E": "1000 mm"},
+    "inferred": {"01": "9 mm", "02": "10 mm", "03": "11 mm", "04": "12 mm", "05": "13 mm", "06": "14 mm", "07": "15 mm", "08": "16 mm", "09": "17 mm", "0A": "18 mm", "0B": "19 mm", "0C": "20 mm", "0D": "21 mm", "0E": "24 mm", "0F": "25 mm", "10": "28 mm", "11": "30 mm", "12": "32 mm", "13": "35 mm", "14": "40 mm", "15": "45 mm", "16": "50 mm", "18": "60 mm", "19": "70 mm", "1A": "75 mm", "1B": "80 mm", "1C": "85 mm", "1D": "90 mm", "1E": "100 mm", "1F": "105 mm", "20": "120 mm", "21": "135 mm", "22": "150 mm", "23": "180 mm", "24": "200 mm", "25": "210 mm", "26": "250 mm", "27": "300 mm", "28": "350 mm", "29": "400 mm", "2A": "450 mm", "2B": "500 mm", "2C": "600 mm", "2D": "800 mm"}
+  },
+  {
+    "name": "Monitor brightness mode",
+    "ptp": "0xD1FB",
+    "ids": [1168],
+    "values": {"01": "Manual", "02": "Sunny weather"}
+  },
+  {
+    "name": "Movie file format",
+    "ptp": "0xD241",
+    "ids": [534],
+    "values": {"07": "XAVC S 4K", "08": "XAVC S HD", "05": "XAVC HS 8K", "06": "XAVC HS 4K", "09": "XAVC S-I 4K", "0A": "XAVC S-I HD"},
+    "linked_ids": [5805],
+    "shapes": {"5805": [4, 1]},
+    "source_url": "https://helpguide.sony.net/ilc/2620/v1/en/contents/0412B_movie_setting.html",
+    "note": "Frame rate and bit-rate choices read from the camera for each of its six formats"
+  },
+  {
+    "name": "Movie self-timer delay",
+    "ptp": "0xD29D",
+    "ids": [4571],
+    "values": {"01": "3 s", "02": "5 s", "03": "10 s"}
+  },
+  {
+    "name": "Movie self-timer repetition",
+    "ptp": "0xD29F",
+    "ids": [4573],
+    "values": {"00": "Off", "01": "On"}
+  },
+  {
+    "name": "Noise reduction shooting image count",
+    "ptp": "0xD15A",
+    "ids": [5529],
+    "values": {"00": "4 images", "01": "8 images", "03": "32 images"},
+    "inferred": {"02": "16 images"}
+  },
+  {
+    "name": "Noise reduction shooting RAW type",
+    "ptp": "0xD149",
+    "ids": [5527],
+    "values": {},
+    "inference_source": "The NR and still RAW controls report the same three USB option codes. Their DAT encodings were measured on separate menus.",
+    "from_profiles": {"03": "Compressed", "01": "Lossless compressed", "02": "Compressed (HQ)"}
+  },
+  {
+    "name": "Picture profile",
+    "ptp": "0xD23F",
+    "ids": [83, 3660, 3662],
+    "values": {"000000": "Off", "010101": "PP1", "020202": "PP2", "030303": "PP3", "040404": "PP4", "050505": "PP5", "060606": "PP6", "0A0A0A": "PP10", "0B0B0B": "PP11"}
+  },
+  {
+    "name": "Pre-capture recording time",
+    "ptp": "0xD18B",
+    "ids": [5045],
+    "values": {"03": "0.03 s", "0B": "0.2 s", "0E": "0.5 s", "13": "1 s"},
+    "inferred": {"04": "0.04 s", "05": "0.05 s", "06": "0.06 s", "07": "0.07 s", "08": "0.08 s", "09": "0.09 s", "0A": "0.1 s", "0C": "0.3 s", "0D": "0.4 s", "0F": "0.6 s", "10": "0.7 s", "11": "0.8 s", "12": "0.9 s"}
+  },
+  {
+    "name": "Pre-capture trigger",
+    "ptp": "0xD18A",
+    "ids": [5047],
+    "values": {"02": "Shutter half press or AF button", "00": "Shutter half press", "01": "AF button"}
+  },
+  {
+    "name": "Priority in AF-C",
+    "ptp": "0xD17A",
+    "ids": [916],
+    "values": {"00": "AF", "01": "Release", "02": "Balanced emphasis"}
+  },
+  {
+    "name": "Priority in AF-S",
+    "ptp": "0xD179",
+    "ids": [914],
+    "values": {"00": "AF", "01": "Release", "02": "Balanced emphasis"}
+  },
+  {
+    "name": "Priority in auto white balance",
+    "ptp": "0xD1AA",
+    "ids": [894],
+    "values": {"00": "Standard", "01": "Ambience", "02": "White"}
+  },
+  {
+    "name": "Proxy file format",
+    "ptp": "0xD027",
+    "ids": [664],
+    "values": {"01": "XAVC S HD", "00": "XAVC HS HD"}
+  },
+  {
+    "name": "RAW file type",
+    "ptp": "0xD288",
+    "ids": [498],
+    "values": {"01": "Lossless compressed", "05": "Compressed (HQ)"},
+    "source_url": "https://helpguide.sony.net/ilc/2620/v1/en/contents/1003C_number_of_recordable_images.html",
+    "note": "HQ identified in Imaging Edge Remote and lossless identified by the capacity readback",
+    "inference_source": "The camera offers three values. Imaging Edge Remote identified Compressed (HQ) and the capacity readback identified Lossless compressed. The remaining option is Compressed.",
+    "from_profiles": {"06": "Compressed"}
+  },
+  {
+    "name": "Recognition target",
+    "ptp": "0xD158",
+    "ids": [956],
+    "values": {"01": "Human", "02": "Animal/Bird", "03": "Animal", "04": "Bird", "05": "Insect", "06": "Car/train", "07": "Airplane", "00": "Auto"}
+  },
+  {
+    "name": "Record setting for XAVC S HD at 60p",
+    "ptp": "0xD242",
+    "ids": [566],
+    "values": {"17": "50M 4:2:2 10bit", "19": "50M 4:2:0 8bit", "1C": "25M 4:2:0 8bit"},
+    "source_url": "https://helpguide.sony.net/ilc/2620/v1/en/contents/0412B_movie_setting.html"
+  },
+  {
+    "name": "Recording frame rate",
+    "ptp": "0xD286",
+    "ids": [6341],
+    "values": {"07000000": "120p", "01000000": "60p", "03000000": "30p", "05000000": "24p"},
+    "shapes": {"6341": [4, 1]}
+  },
+  {
+    "name": "Recording start/end signal",
+    "ptp": "0xD220",
+    "ids": [4208],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Registered face priority",
+    "ptp": "0xD1FA",
+    "ids": [4238],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Release lag adjustment",
+    "ptp": "0xD156",
+    "ids": [5238],
+    "values": {"02": "Off", "01": "On (stability)", "00": "On (fastest)"}
+  },
+  {
+    "name": "Release without card",
+    "ptp": "0xD1A8",
+    "ids": [761],
+    "values": {"01": "Disable", "00": "Enable"}
+  },
+  {
+    "name": "Release without lens",
+    "ptp": "0xD1A7",
+    "ids": [759],
+    "values": {"01": "Disable", "00": "Enable"}
+  },
+  {
+    "name": "Remote zoom speed type",
+    "ptp": "0xD299",
+    "ids": [804],
+    "values": {"00": "Variable", "01": "Fixed"}
+  },
+  {
+    "name": "Right/left eye select",
+    "ptp": "0xD159",
+    "ids": [958],
+    "values": {"00": "Auto", "01": "Right eye", "02": "Left eye"}
+  },
+  {
+    "name": "S&Q capture frame rate",
+    "ptp": "0xD052",
+    "ids": [606],
+    "values": {"0F": "1 fps", "0A": "8 fps", "02": "120 fps"},
+    "inferred": {"04": "60 fps", "06": "30 fps", "08": "15 fps", "0C": "4 fps", "0E": "2 fps"}
+  },
+  {
+    "name": "S&Q record setting for XAVC S HD at 60p",
+    "ptp": "0xD0D1",
+    "ids": [626],
+    "values": {"17": "50M 4:2:2 10bit", "19": "50M 4:2:0 8bit", "1D": "25M 4:2:0 8bit"}
+  },
+  {
+    "name": "S&Q recording frame rate for XAVC S HD",
+    "ptp": "0xD0D0",
+    "ids": [600],
+    "values": {"05": "120p", "00": "60p", "02": "30p", "04": "24p"}
+  },
+  {
+    "name": "Silent mode",
+    "ptp": "0xD0DB",
+    "ids": [745],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Silent mode aperture drive in AF",
+    "ptp": "0xD0DC",
+    "ids": [747],
+    "values": {"00": "Not a target", "01": "Standard", "02": "Silent priority"}
+  },
+  {
+    "name": "Soft skin effect",
+    "ptp": "0xD178",
+    "ids": [906],
+    "values": {"00": "Off", "01": "On"}
+  },
+  {
+    "name": "SteadyShot adjustment",
+    "ptp": "0xD192",
+    "ids": [786],
+    "values": {"00": "Auto", "01": "Manual"}
+  },
+  {
+    "name": "Still image file format",
+    "ptp": "0xD253",
+    "ids": [496],
+    "values": {"00": "RAW", "02": "RAW + HEIF", "04": "HEIF", "01": "RAW + JPEG", "03": "JPEG"}
+  },
+  {
+    "name": "Stored continuous self-timer",
+    "ptp": "0x5013",
+    "ids": [1241],
+    "values": {"00": "10 s · 3 images", "01": "10 s · 5 images", "04": "5 s · 5 images", "05": "2 s · 3 images", "06": "2 s · 5 images", "03": "5 s · 3 images"}
+  },
+  {
+    "name": "Stored continuous shooting speed",
+    "ptp": "0x5013",
+    "ids": [1231],
+    "values": {"00": "Hi+", "01": "Hi", "02": "Mid", "03": "Lo"}
+  },
+  {
+    "name": "Stored frame rate for XAVC S HD",
+    "ptp": "0xD286",
+    "ids": [542],
+    "values": {"00": "60p", "05": "120p", "02": "30p", "04": "24p"}
+  },
+  {
+    "name": "Stored proxy quality",
+    "ptp": "0xD109",
+    "ids": [666],
+    "values": {},
+    "from_profiles": {"00": "XAVC HS HD preference · 16M 4:2:0 10bit", "01": "XAVC HS HD preference · 9M 4:2:0 10bit", "03": "Default marker · S HD used 6M and HS HD used 9M"},
+    "inference_source": "USB observations and the α1 II proxy table. Returning to XAVC S HD restored the effective quality to 6M but retained the HS HD choice here."
+  },
+  {
+    "name": "Stored single self-timer delay",
+    "ptp": "0x5013",
+    "ids": [1237],
+    "values": {"00": "10 s", "02": "2 s", "01": "5 s"}
+  },
+  {
+    "name": "Stored soft skin strength",
+    "ptp": "0xD178",
+    "ids": [1267],
+    "values": {"00": "High", "01": "Mid", "02": "Low"}
+  },
+  {
+    "name": "Subject recognition frame display",
+    "ptp": "0xD1B8",
+    "ids": [4696],
+    "values": {"01": "Off", "00": "On"}
+  },
+  {
+    "name": "Time code / user bit display",
+    "ptp": "0xD1FD",
+    "ids": [1174],
+    "values": {"00": "Counter", "01": "Time code", "02": "User bit"}
+  },
+  {
+    "name": "Time-lapse record setting for XAVC S HD at 24p",
+    "ptp": "0xD152",
+    "ids": [4653],
+    "values": {"13": "50M 4:2:2 10bit", "15": "50M 4:2:0 8bit"}
+  },
+  {
+    "name": "Time-lapse recording frame rate for XAVC S HD",
+    "ptp": "0xD151",
+    "ids": [4631],
+    "values": {"04": "24p", "02": "30p", "00": "60p"}
+  },
+  {
+    "name": "Time-lapse shooting interval",
+    "ptp": "0xD055",
+    "ids": [4637],
+    "values": {"0E": "1 s", "07": "8 s", "05": "10 s", "00": "60 s"},
+    "inferred": {"01": "50 s", "02": "40 s", "03": "30 s", "04": "20 s", "06": "9 s", "08": "7 s", "09": "6 s", "0A": "5 s", "0B": "4 s", "0C": "3 s", "0D": "2 s"}
+  },
+  {
+    "name": "Touch function while shooting",
+    "ptp": "0xD283",
+    "ids": [1163, 4723, 4724],
+    "values": {"040000": "Off", "030000": "Touch AE", "000100": "Touch focus + AE", "000000": "Touch focus", "010001": "Touch tracking + AE", "010000": "Touch tracking"}
+  },
+  {
+    "name": "Touch operation",
+    "ptp": "0xD047",
+    "ids": [1157],
+    "values": {"02": "Off", "00": "On"}
+  },
+  {
+    "name": "White balance color temperature (stored)",
+    "ptp": "0xD20F",
+    "ids": [2983, 2985],
+    "values": {"0000": "2500 K", "1E1E": "5500 K", "2525": "6200 K", "4A4A": "9900 K"},
+    "inferred": {"0101": "2600 K", "0202": "2700 K", "0303": "2800 K", "0404": "2900 K", "0505": "3000 K", "0606": "3100 K", "0707": "3200 K", "0808": "3300 K", "0909": "3400 K", "0A0A": "3500 K", "0B0B": "3600 K", "0C0C": "3700 K", "0D0D": "3800 K", "0E0E": "3900 K", "0F0F": "4000 K", "1010": "4100 K", "1111": "4200 K", "1212": "4300 K", "1313": "4400 K", "1414": "4500 K", "1515": "4600 K", "1616": "4700 K", "1717": "4800 K", "1818": "4900 K", "1919": "5000 K", "1A1A": "5100 K", "1B1B": "5200 K", "1C1C": "5300 K", "1D1D": "5400 K", "1F1F": "5600 K", "2020": "5700 K", "2121": "5800 K", "2222": "5900 K", "2323": "6000 K", "2424": "6100 K", "2626": "6300 K", "2727": "6400 K", "2828": "6500 K", "2929": "6600 K", "2A2A": "6700 K", "2B2B": "6800 K", "2C2C": "6900 K", "2D2D": "7000 K", "2E2E": "7100 K", "2F2F": "7200 K", "3030": "7300 K", "3131": "7400 K", "3232": "7500 K", "3333": "7600 K", "3434": "7700 K", "3535": "7800 K", "3636": "7900 K", "3737": "8000 K", "3838": "8100 K", "3939": "8200 K", "3A3A": "8300 K", "3B3B": "8400 K", "3C3C": "8500 K", "3D3D": "8600 K", "3E3E": "8700 K", "3F3F": "8800 K", "4040": "8900 K", "4141": "9000 K", "4242": "9100 K", "4343": "9200 K", "4444": "9300 K", "4545": "9400 K", "4646": "9500 K", "4747": "9600 K", "4848": "9700 K", "4949": "9800 K"}
+  },
+  {
+    "name": "Wind noise reduction",
+    "ptp": "0xD171",
+    "ids": [6295],
+    "values": {"02": "Off", "01": "On", "00": "Auto"}
+  }
+]

@@ -348,6 +348,9 @@ test('profiles open the latest cached slot, page and filter entries, compare and
   a.$('#profile-section').value='1';a.$('#profile-section').dispatchEvent(new a.window.Event('change'));await settle();
   assert.deepEqual(a.last('read_current_profile'),{key:'new',section:1});
   assert.match(a.$('#profile-overview').textContent,/Global settingsISO sensitivityAuto/);
+  const global = a.$('#profile-overview details');
+  assert.equal(global.querySelector('summary').textContent,'Global settings');
+  assert.equal(global.open,false);
 });
 
 test('memory differences show each value with its sections and keep the global view independent', async t => {
@@ -355,21 +358,24 @@ test('memory differences show each value with its sections and keep the global v
   const a = await app(t,true,{
     currentProfiles:[{key:'body',modified:'2026-12-01',size:100}],
     readProfile:async ({section}) => ({
-      profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',fields:[]}, digest:'test',raw_pages:0,section,total:8,
-      sections:names.map(name => ({name,count:2})), highlights:[],
-      memory_summary:{sections:3,records:2,varying:1},
+      profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',fields:[]}, digest:'test',raw_pages:0,section,total:14,
+      sections:names.map((name,index) => ({name,count:index ? 4 : 2})), highlights:[],
+      memory_summary:{sections:3,records:4,varying:1},
       memory_highlights:section ? [{status:'profile_inference',fields:[['Saved exposure','F8']],source:'Test profile'}] : [],
       rows:[{id:'0x20',offset:20,size:1,count:1,raw:'00',preview:'0',status:'unknown',fields:[],source:''},
         {id:'0x21',offset:21,size:1,count:1,raw:'01',preview:'1',status:'reference',fields:[['Mode','On']],source:'Test reference',reference_id:'0x17',
-          memory_values:section ? [{sections:[1],raw:'01'},{sections:[2],raw:'00'},{sections:[3],raw:'Absent'}] : null}]
+          memory_values:section ? [{sections:[1],raw:'01'},{sections:[2],raw:'00'},{sections:[3],raw:'Absent'}] : null},
+        ...(section ? [22,23].map(offset => ({id:'0x'+offset,offset,size:1,count:1,raw:'00',preview:'0',
+          status:'global_match',fields:[['Drive mode','Single']],source:'Complete memory tuple'})) : [])]
     })
   });
   const change = el => el.dispatchEvent(new a.window.Event('change'));
   a.$('#tab-profiles').click(); await settle();
-  assert.match(a.$('#profile-memory-summary').textContent,/2 distinct records across 3 memory sections. 1 differs/);
+  assert.match(a.$('#profile-memory-summary').textContent,/4 distinct records across 3 memory sections. 1 differs/);
   a.$('#profile-vary').click(); await settle();
   assert.deepEqual(a.last('read_current_profile'),{key:'body',section:1});
   assert.match(a.$('#profile-overview').textContent,/Still MR1 · BirdsSaved exposureF8/);
+  assert.match(a.$('#profile-overview').textContent,/Settings matching global encodings \(1\)Drive modeSingle/);
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,1);
   const row=a.$('.prof-row'); row.open=true; row.dispatchEvent(new a.window.Event('toggle'));
   assert.match(row.textContent,/α1 II record 0x17/);
@@ -378,6 +384,7 @@ test('memory differences show each value with its sections and keep the global v
   a.$('#profile-section').value='0'; change(a.$('#profile-section')); await settle();
   assert.equal(a.$('#profile-vary').checked,false);
   assert.doesNotMatch(a.$('#profile-overview').textContent,/Saved exposure/);
+  assert.doesNotMatch(a.$('#profile-overview').textContent,/Settings matching global encodings/);
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,2);
 });
 

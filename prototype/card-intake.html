@@ -670,7 +670,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
             <option value="all">All entries</option><option value="known">Documented or confirmed</option>
             <option value="inferred">Inferred from scale</option>
             <option value="profile_inference">Inferred from profiles</option>
-            <option value="reference">Other-layout reference</option><option value="linked">Linked record</option>
+            <option value="global_match">Matches global encoding</option><option value="reference">Other-layout reference</option><option value="linked">Linked record</option>
             <option value="candidate">Needs confirmation</option><option value="unknown">Unmapped</option>
           </select></label>
           <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>
@@ -712,7 +712,7 @@ window.mountIntakePages = function (api) {
   const $ = id => document.getElementById(id);
   const pages = ["intake", "imports", "profiles"];
   const labels = { documented: "Documented", confirmed: "Confirmed on camera", inferred: "Inferred from scale",
-    profile_inference: "Inferred from profiles", reference: "Other-layout reference", linked: "Linked record", candidate: "Needs confirmation", unknown: "Unmapped" };
+    profile_inference: "Inferred from profiles", global_match: "Matches global encoding", reference: "Other-layout reference", linked: "Linked record", candidate: "Needs confirmation", unknown: "Unmapped" };
   const perPage = 30;
   const scrollPositions = {};
   let active, files = [], key = "", view = null, page = 0, revision = 0, dirty = true;
@@ -890,6 +890,9 @@ window.mountIntakePages = function (api) {
     return "";
   }
   function sourceText(source) {
+    const guide = source.match(/https:\/\/helpguide\.sony\.net\/ilc\/2620\/v1\/en\/contents\/[a-zA-Z0-9_]+\.html$/);
+    if (guide) return esc(source.slice(0, guide.index)) +
+      '<a href="' + esc(guide[0]) + '" target="_blank" rel="noopener noreferrer">Sony α7R VI Help Guide</a>';
     if (source.startsWith("https://github.com/camset-dev/camset/"))
       return '<a href="' + esc(source) + '" target="_blank" rel="noopener noreferrer">Camset · α1 II firmware 4.00</a>';
     if (source === "https://www.amustard.com/underwater-settings-for-sony-a7r-vi/")
@@ -911,21 +914,40 @@ window.mountIntakePages = function (api) {
     const highlights = entries => entries.map(h => h.fields.map(([name,value]) =>
       '<div class="prof-highlight"><h5>' + esc(name) + '</h5><div class="prof-value">' + esc(value) +
       '</div><small class="muted">' + esc(labels[h.status]) + ' · ' + sourceText(h.source) + '</small></div>').join("")).join("");
+    const grid = entries => '<div class="prof-highlights">' + highlights(entries) + '</div>';
+    const saved = view.memory_highlights || [];
+    const savedNames = new Set(saved.flatMap(entry => entry.fields.map(([name]) => name)));
+    const matches = new Map();
+    if (view.section && !raw) {
+      for (const row of view.rows) {
+        if (row.status !== "global_match") continue;
+        const name = row.fields[0]?.[0];
+        if (name && !savedNames.has(name)) matches.set(name,row);
+      }
+    }
+    const memory = saved.length || matches.size
+      ? '<section><h4>' + esc(view.sections[view.section].name) + '</h4>' + grid(saved) +
+        (matches.size ? '<details><summary>Settings matching global encodings (' + fmt(matches.size) +
+          ')</summary>' + grid([...matches.values()]) + '</details>' : '') + '</section>' : '';
+    const main = view.highlights.slice(0,8), more = view.highlights.slice(8);
+    const global = !main.length ? '' : view.section
+      ? '<details><summary>Global settings</summary>' + grid(view.highlights) + '</details>'
+      : '<section><h4>Global settings</h4>' + grid(main) +
+        (more.length ? '<details><summary>' + fmt(more.length) + ' more global settings</summary>' + grid(more) + '</details>' : '') + '</section>';
     $("profile-overview").innerHTML = '<div class="muted">' + esc(p.kind) + '</div><h3>' + esc(p.model || baseName(p.source)) +
       '</h3><dl class="prof-facts">' + pairs(facts) + '</dl>' +
-      (view.highlights.length ? '<section><h4>Global settings</h4><div class="prof-highlights">' + highlights(view.highlights) + '</div></section>' : '') +
-      (view.memory_highlights?.length ? '<section><h4>' + esc(view.sections[view.section].name) + '</h4><div class="prof-highlights">' + highlights(view.memory_highlights) + '</div></section>' : '') +
+      memory + global +
       '<details><summary>File locations and identification</summary><dl class="prof-paths">' + pairs(paths) + '</dl>' +
       (view.reference_license ? '<details><summary>Camset mapping license</summary><pre class="prof-hex">' + esc(view.reference_license) + '</pre></details>' : '') + '</details>' +
       (view.notice ? '<p class="health-note">' + esc(view.notice) + '</p>' : '');
     $("profile-section-label").hidden = raw;
     $("profile-raw-label").hidden = !raw;
     $("profile-status").disabled = raw;
-    const memory = view.memory_summary;
-    $("profile-vary-label").hidden = $("profile-memory-summary").hidden = !memory;
-    if (!memory) $("profile-vary").checked = false;
-    $("profile-memory-summary").textContent = memory ? fmt(memory.records) + " distinct records across " +
-      fmt(memory.sections) + " memory sections. " + fmt(memory.varying) + (memory.varying === 1 ? " differs" : " differ") + " in value or presence." : "";
+    const summary = view.memory_summary;
+    $("profile-vary-label").hidden = $("profile-memory-summary").hidden = !summary;
+    if (!summary) $("profile-vary").checked = false;
+    $("profile-memory-summary").textContent = summary ? fmt(summary.records) + " distinct records across " +
+      fmt(summary.sections) + " memory sections. " + fmt(summary.varying) + (summary.varying === 1 ? " differs" : " differ") + " in value or presence." : "";
     $("profile-compare-box").hidden = raw || files.length < 2;
     $("profile-compare").innerHTML = '<option value="">All entries in this file</option>' + files.filter(f => f.key !== key)
       .map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
@@ -987,7 +1009,7 @@ window.mountIntakePages = function (api) {
     const data = row.fields.map(([name,value]) => '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + '</div></div>').join("");
     const reference = row.reference_id ? ' · α1 II record ' + esc(row.reference_id) : '';
     const source = row.source ? '<p class="prof-meta">Mapping · ' + sourceText(row.source) + reference + '</p>' : '';
-    const canConfirm = !view.raw_pages && (["unknown","candidate","inferred","profile_inference","reference","linked"].includes(row.status) || row.source === "Local mapping");
+    const canConfirm = !view.raw_pages && (["unknown","candidate","inferred","profile_inference","global_match","reference","linked"].includes(row.status) || row.source === "Local mapping");
     const memory = row.memory_values?.length ? '<details open><summary>Values across memory sections</summary><dl class="prof-paths">' +
       pairs(row.memory_values.map(v => [v.sections.map(i => view.sections[i].name).join(", "), v.raw || "(empty)"])) + '</dl></details>' : '';
     const previous = difference ? '<details open><summary>Previous raw bytes</summary><pre class="prof-hex">' +

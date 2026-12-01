@@ -354,7 +354,12 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .collect();
     view.highlights
         .extend(mapping::usb_groups(global, &doc.sections[0]));
+    view.highlights
+        .extend(mapping::sony_looks::active(global, &doc.sections[0]));
+    view.highlights
+        .extend(mapping::sony_picture::presets(global, &doc.sections[0]));
     view.memory_highlights = mapping::sony_memory::highlights(selected, &doc.sections[0], rows);
+    let mut matched = mapping::memory_matches(selected, &doc.sections);
     let mut occurrences = HashMap::<u16, usize>::new();
     for &r in rows {
         let occurrence = occurrences.entry(r.id).or_default();
@@ -374,7 +379,7 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
             } else {
                 None
             },
-            meaning: mapping::meaning(selected, r, owner),
+            meaning: mapping::meaning(selected, r, owner, matched.remove(&r.id)),
         });
         *occurrence += 1;
     }

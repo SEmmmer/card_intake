@@ -6,7 +6,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::LazyLock;
+pub(super) mod sony_looks;
 pub(super) mod sony_memory;
+pub(super) mod sony_picture;
 mod sony_reference;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +18,7 @@ pub enum Status {
     Confirmed,
     Inferred,
     ProfileInference,
+    GlobalMatch,
     Reference,
     Linked,
     Candidate,
@@ -51,29 +54,107 @@ struct BodyMap {
     usb_source: String,
     usb_groups: Vec<UsbGroup>,
 }
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct UsbGroup {
     name: String,
+    ptp: Option<String>,
     ids: Vec<u16>,
+    #[serde(default)]
+    linked_ids: Vec<u16>,
+    note: Option<String>,
+    source_url: Option<String>,
+    inference_source: Option<String>,
+    #[serde(default)]
+    shapes: BTreeMap<u16, (u16, u16)>,
     values: BTreeMap<String, String>,
     #[serde(default)]
     inferred: BTreeMap<String, String>,
+    #[serde(default)]
+    from_profiles: BTreeMap<String, String>,
+    #[serde(default)]
+    unlabeled: BTreeMap<String, String>,
+    scale: Option<Scale>,
+    #[serde(default)]
+    flags: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Scale {
+    min: i64,
+    max: i64,
+    unit: String,
 }
 
 impl UsbGroup {
+    fn source(&self) -> String {
+        let mut source = self.ptp.as_ref().map_or_else(
+            || BODY.usb_source.clone(),
+            |id| format!("{} · PTP {id}", BODY.usb_source),
+        );
+        for detail in self.note.iter().chain(&self.source_url) {
+            source.push_str(" · ");
+            source.push_str(detail);
+        }
+        source
+    }
+
+    fn matches(&self, r: Record<'_>) -> bool {
+        self.ids.contains(&r.id)
+            && (r.size, r.count) == self.shapes.get(&r.id).copied().unwrap_or((1, 1))
+    }
+
     fn observation(&self, bytes: &[u8]) -> Meaning {
         let key = records::hex(bytes);
         let (status, value) = if let Some(value) = self.values.get(&key) {
             (Status::Confirmed, value.clone())
         } else if let Some(value) = self.inferred.get(&key) {
             (Status::Inferred, value.clone())
+        } else if let Some(value) = self.from_profiles.get(&key) {
+            (Status::ProfileInference, value.clone())
+        } else if let Some(code) = self.unlabeled.get(&key) {
+            (
+                Status::Candidate,
+                format!("USB value {code} · menu label unverified"),
+            )
+        } else if !self.flags.is_empty()
+            && self.flags.len() == bytes.len()
+            && bytes.iter().all(|b| *b <= 1)
+            && bytes.contains(&1)
+        {
+            let selected = self
+                .flags
+                .iter()
+                .zip(bytes)
+                .filter(|(_, b)| **b == 1)
+                .map(|(flag, _)| flag.as_str())
+                .collect::<Vec<_>>()
+                .join(", ");
+            (Status::ProfileInference, selected)
+        } else if let Some(scale) = &self.scale
+            && self.ids.len() == 1
+            && let Some(number) = records::signed(bytes)
+            && (scale.min..=scale.max).contains(&number)
+        {
+            (Status::Inferred, format!("{number}{}", scale.unit))
         } else {
             (Status::Candidate, format!("Untested combination ({key})"))
         };
         Meaning {
             status,
             fields: vec![(self.name.clone(), value)],
-            source: BODY.usb_source.clone(),
+            source: if self.from_profiles.contains_key(&key) && status == Status::ProfileInference {
+                self.inference_source
+                    .as_deref()
+                    .unwrap_or(sony_memory::PUBLIC)
+                    .into()
+            } else if status == Status::ProfileInference {
+                format!(
+                    "{} · individual flags measured independently",
+                    self.source()
+                )
+            } else {
+                self.source()
+            },
             reference_id: None,
         }
     }
@@ -95,8 +176,13 @@ enum Encoding {
     Slots,
 }
 static BODY: LazyLock<BodyMap> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("mapping/ilce-7rm6-1.00.json"))
-        .expect("bundled α7R VI mapping")
+    let mut body: BodyMap = serde_json::from_str(include_str!("mapping/ilce-7rm6-1.00.json"))
+        .expect("bundled α7R VI mapping");
+    let ordinary_a: Vec<UsbGroup> =
+        serde_json::from_str(include_str!("mapping/ilce-7rm6-a-mode.json"))
+            .expect("bundled α7R VI shooting controls");
+    body.usb_groups.extend(ordinary_a);
+    body
 });
 
 #[derive(Deserialize)]
@@ -213,21 +299,97 @@ pub(super) fn usb_groups(scope: Scope<'_>, rows: &[Record<'_>]) -> Vec<Meaning> 
             for id in &group.ids {
                 let mut matches = rows.iter().filter(|r| r.id == *id);
                 let record = matches.next()?;
-                if matches.next().is_some() || (record.size, record.count) != (1, 1) {
+                if matches.next().is_some() || !group.matches(*record) {
                     return None;
                 }
-                bytes.push(*record.data.first()?);
+                bytes.extend_from_slice(record.data);
             }
             Some(group.observation(&bytes))
         })
         .collect()
 }
 
+/// On this layout a repeated ID can have different meanings in a memory and in
+/// the global setup. Offer an encoding match only when at least two distinct
+/// complete tuples in this file were both measured on the global controls.
+pub(super) fn memory_matches(
+    scope: Scope<'_>,
+    sections: &[Vec<Record<'_>>],
+) -> HashMap<u16, Meaning> {
+    let mut out = HashMap::new();
+    if scope.section == 0 || !scope.matches_body() {
+        return out;
+    }
+    let by_section: Vec<_> = sections
+        .iter()
+        .skip(1)
+        .map(|rows| {
+            let mut lookup = HashMap::new();
+            for &r in rows {
+                lookup
+                    .entry(r.id)
+                    .and_modify(|hit| *hit = None)
+                    .or_insert(Some(r));
+            }
+            lookup
+        })
+        .collect();
+    for group in &BODY.usb_groups {
+        let tuple = |section: &HashMap<u16, Option<Record<'_>>>| {
+            let mut bytes = Vec::new();
+            for id in &group.ids {
+                let r = section.get(id).copied().flatten()?;
+                if !group.matches(r) {
+                    return None;
+                }
+                bytes.extend_from_slice(r.data);
+            }
+            Some(records::hex(&bytes))
+        };
+        let Some(selected) = by_section.get(scope.section - 1).and_then(&tuple) else {
+            continue;
+        };
+        let Some(label) = group.values.get(&selected) else {
+            continue;
+        };
+        if !by_section
+            .iter()
+            .filter_map(tuple)
+            .any(|other| other != selected && group.values.contains_key(&other))
+        {
+            continue;
+        }
+        for &id in &group.ids {
+            out.entry(id).or_insert_with(|| Meaning {
+                status: Status::GlobalMatch,
+                fields: vec![(group.name.clone(),label.clone())],
+                source: "At least two memory values in this file match complete encodings measured in still-photo A. The function in this memory is unverified.".into(),
+                reference_id: None,
+            });
+        }
+    }
+    out
+}
+
 fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
-    if !scope.matches_body_global() || (r.size, r.count) != (1, 1) {
+    if !scope.matches_body_global() {
         return None;
     }
-    let group = BODY.usb_groups.iter().find(|g| g.ids.contains(&r.id))?;
+    let Some(group) = BODY.usb_groups.iter().find(|g| g.matches(r)) else {
+        let group = BODY.usb_groups.iter().find(|g| {
+            g.linked_ids.contains(&r.id)
+                && g.shapes.get(&r.id).copied().unwrap_or((1, 1)) == (r.size, r.count)
+        })?;
+        return Some(Meaning {
+            status: Status::Linked,
+            fields: vec![(
+                group.name.clone(),
+                "Changing this setting also changed this record. Its individual role is unverified.".into(),
+            )],
+            source: group.source(),
+            reference_id: None,
+        });
+    };
     if group.ids.len() == 1 {
         return Some(group.observation(r.data));
     }
@@ -243,7 +405,7 @@ fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             format!("{} (linked global record)", group.name),
             format!("Observed together in {ids}. The role of each record is unverified."),
         )],
-        source: BODY.usb_source.clone(),
+        source: group.source(),
         reference_id: None,
     })
 }
@@ -292,6 +454,7 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         let value = match number {
             Some(n) => match options.iter().find(|v| v.0 == n) {
                 Some((_, label)) => label.clone(),
+                None if aligned && options.is_empty() => format!("Raw signed value {n}"),
                 None if !exact => continue,
                 None if options.is_empty() => n.to_string(),
                 None => {
@@ -305,7 +468,13 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             }
             None => continue,
         };
-        fields.push((rule.name.clone(), value));
+        let name = match rule.index {
+            Some(i) if aligned && r.count > 1 && i < r.count => {
+                format!("{} · element {}", rule.name, i + 1)
+            }
+            _ => rule.name.clone(),
+        };
+        fields.push((name, value));
     }
     if fields.is_empty() {
         return None;
@@ -324,7 +493,12 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     })
 }
 
-pub(super) fn meaning(scope: Scope<'_>, record: Record<'_>, owner: Option<&Entry>) -> Meaning {
+pub(super) fn meaning(
+    scope: Scope<'_>,
+    record: Record<'_>,
+    owner: Option<&Entry>,
+    memory_match: Option<Meaning>,
+) -> Meaning {
     if let Some(entry) = owner {
         let mapped = entry.values.get(&value_key(record.data));
         // Keep verified decoders for other values of the same record.
@@ -352,8 +526,11 @@ pub(super) fn meaning(scope: Scope<'_>, record: Record<'_>, owner: Option<&Entry
     }
     built_in(scope, record)
         .or_else(|| usb_member(scope, record))
+        .or_else(|| sony_looks::record(scope, record))
+        .or_else(|| sony_picture::record(scope, record))
         .or_else(|| sony_memory::record(scope, record))
         .or_else(|| sony_reference::from_published_profile(scope, record))
+        .or(memory_match)
         .or_else(|| reference(scope, record))
         .unwrap_or_default()
 }
@@ -446,12 +623,183 @@ mod tests {
     use super::*;
 
     #[test]
+    fn movie_format_and_active_frame_rate_decode_independently_of_the_stored_rate() {
+        let scope = Scope {
+            model: &BODY.model,
+            file_version: &BODY.file_version,
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let rows = [
+            Record {
+                id: 0x0216,
+                size: 1,
+                count: 1,
+                data: &[5],
+                offset: 0,
+            },
+            Record {
+                id: 0x18c5,
+                size: 4,
+                count: 1,
+                data: &[5, 0, 0, 0],
+                offset: 0,
+            },
+            Record {
+                id: 0x021e,
+                size: 1,
+                count: 1,
+                data: &[0],
+                offset: 0,
+            },
+            Record {
+                id: 0x16ad,
+                size: 4,
+                count: 1,
+                data: &[8, 0, 0, 0],
+                offset: 0,
+            },
+        ];
+        let decoded = usb_groups(scope, &rows);
+        for (setting, value) in [
+            ("Movie file format", "XAVC HS 8K"),
+            ("Recording frame rate", "24p"),
+            ("Stored frame rate for XAVC S HD", "60p"),
+        ] {
+            assert!(
+                decoded.iter().any(|m| m.status == Status::Confirmed
+                    && m.fields[0] == (setting.into(), value.into()))
+            );
+        }
+        assert_eq!(usb_member(scope, rows[3]).unwrap().status, Status::Linked);
+        assert!(
+            usb_member(
+                scope,
+                Record {
+                    size: 1,
+                    count: 4,
+                    ..rows[3]
+                }
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn bundled_controls_assign_each_record_once_and_keep_value_provenance_disjoint() {
+        let mut assigned = std::collections::BTreeSet::new();
+        for group in &BODY.usb_groups {
+            let mut raw_values = std::collections::BTreeSet::new();
+            for id in group.ids.iter().chain(&group.linked_ids) {
+                assert!(assigned.insert(id), "duplicate record {id:04X}");
+            }
+            for table in [
+                &group.values,
+                &group.inferred,
+                &group.from_profiles,
+                &group.unlabeled,
+            ] {
+                for key in table.keys() {
+                    assert!(
+                        raw_values.insert(key),
+                        "{} has conflicting evidence for {key}",
+                        group.name
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wide_values_use_the_measured_shape_and_the_interval_within_its_endpoints() {
+        let scope = Scope {
+            model: &BODY.model,
+            file_version: &BODY.file_version,
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let record = |data| Record {
+            id: 0x1188,
+            size: 4,
+            count: 1,
+            data,
+            offset: 0,
+        };
+        let measured = usb_member(scope, record(&[0x2b, 1, 0, 0])).unwrap();
+        assert_eq!(
+            (measured.status, measured.fields[0].1.as_str()),
+            (Status::Confirmed, "299 shots")
+        );
+        let estimated = usb_member(scope, record(&[0x64, 0, 0, 0])).unwrap();
+        assert_eq!(
+            (estimated.status, estimated.fields[0].1.as_str()),
+            (Status::Inferred, "100 shots")
+        );
+        assert_eq!(
+            usb_member(scope, record(&[0x2c, 1, 0, 0])).unwrap().status,
+            Status::Candidate
+        );
+        assert!(
+            usb_member(
+                scope,
+                Record {
+                    size: 1,
+                    count: 4,
+                    ..record(&[3, 0, 0, 0])
+                }
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn memory_encoding_matches_require_multiple_tested_tuples_and_unambiguous_ids() {
+        let scope = Scope {
+            model: &BODY.model,
+            file_version: &BODY.file_version,
+            layout: &BODY.layout,
+            section: 7,
+        };
+        let r = |data| Record {
+            id: 0x02f1,
+            size: 1,
+            count: 1,
+            data,
+            offset: 0,
+        };
+        let mut sections = vec![vec![r(&[1])]; 8];
+        assert!(memory_matches(scope, &sections).is_empty());
+        sections[1][0].data = &[0];
+        let m = memory_matches(scope, &sections).remove(&0x02f1).unwrap();
+        assert_eq!(
+            (m.status, m.fields[0].1.as_str()),
+            (Status::GlobalMatch, "Electronic")
+        );
+        sections[7].push(r(&[0]));
+        assert!(memory_matches(scope, &sections).is_empty());
+        sections[7].pop();
+        sections[1][0].data = &[254];
+        assert!(memory_matches(scope, &sections).is_empty());
+        assert!(
+            memory_matches(
+                Scope {
+                    layout: "other",
+                    ..scope
+                },
+                &sections
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
     fn a_scale_prediction_keeps_its_provenance_until_measured_on_camera() {
         let group = UsbGroup {
             name: "Scale".into(),
             ids: vec![1],
             values: BTreeMap::from([("00".into(), "Low".into())]),
             inferred: BTreeMap::from([("00".into(), "Low".into()), ("01".into(), "Middle".into())]),
+            ..UsbGroup::default()
         };
         assert_eq!(group.observation(&[0]).status, Status::Confirmed);
         assert_eq!(group.observation(&[1]).status, Status::Inferred);
@@ -483,7 +831,7 @@ mod tests {
         assert_eq!(summary.len(), 1);
         assert_eq!(summary[0].status, Status::Confirmed);
         assert_eq!(summary[0].fields[0].1, "Auto");
-        let member = meaning(scope, rows[0], None);
+        let member = meaning(scope, rows[0], None, None);
         assert_eq!(member.status, Status::Linked);
         assert!(member.fields[0].0.contains("linked global record"));
 
@@ -672,6 +1020,44 @@ mod tests {
             v.fields
                 .iter()
                 .any(|(name, value)| name == "Aperture (F-number)" && value == "F2.8")
+        );
+    }
+
+    #[test]
+    fn aligned_numeric_fields_keep_their_reference_name_and_raw_units() {
+        let scope = Scope {
+            model: &BODY.model,
+            file_version: &BODY.file_version,
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let r = Record {
+            id: 0x04fe,
+            size: 4,
+            count: 11,
+            data: &[0; 44],
+            offset: 0,
+        };
+        let m = reference(scope, r).unwrap();
+        assert_eq!(m.status, Status::Reference);
+        assert_eq!(m.reference_id.as_deref(), Some("0x04E9"));
+        assert_eq!(m.fields.len(), 11);
+        assert_eq!(
+            m.fields[0],
+            (
+                "Black Level · element 1".into(),
+                "Raw signed value 0".into()
+            )
+        );
+        assert!(
+            reference(
+                Scope {
+                    layout: "unrelated",
+                    ..scope
+                },
+                r
+            )
+            .is_none()
         );
     }
 }
