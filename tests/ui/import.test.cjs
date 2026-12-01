@@ -312,17 +312,24 @@ test('profiles open the latest cached slot, page and filter entries, compare and
   const a = await app(t,true,{
     currentProfiles:slots,
     readProfile:async ({key,section}) => ({
-      profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',model:'Test',fields:[['Firmware','1.00']]},
+      profile:{source:'CAMSET01.DAT',size:100,kind:'Sony settings',model:'Test',fields:[['CAMSET header version','1.00']]},
       path:'current/' + key,mapping_path:'profile/mapping.json',digest:'current-digest',layout:'known-layout',raw_pages:0,section,
-      sections:[{name:'Global',count:33},{name:'Memory 1',count:1}],total:34,highlights:[],
+      sections:[{name:'Global',count:33},{name:'Memory 1',count:1}],total:34,
+      highlights:[{status:'confirmed',fields:[['ISO sensitivity','Auto']],source:'USB test'}],
       rows:Array.from({length:section ? 1 : 33},(_,i)=>({id:'0x' + (1000+i).toString(16),offset:100+i,raw:'01',size:1,count:1,preview:'1',
-        fields:saved && i===32 ? [[saved.name,saved.value]] : [],source:saved && i===32 ? 'Local mapping':'',status:saved && i===32 ? 'confirmed':'unknown'}))
+        fields:saved && i===32 ? [[saved.name,saved.value]] : [],source:saved && i===32 ? 'Local mapping':'',
+        status:saved && i===32 ? 'confirmed' : !section && i===0 ? 'inferred' : 'unknown'}))
     }),
     confirmMapping:async confirmation=>{saved=confirmation;},
     compareProfiles:async ()=>({counts:[1,0],previous:{132:'00'}})
   });
   a.$('#tab-profiles').click(); await settle();
   assert.deepEqual(a.last('read_current_profile'),{key:'new',section:0});
+  const statusFilter=a.$('#profile-status');
+  statusFilter.value='inferred'; statusFilter.dispatchEvent(new a.window.Event('change'));
+  assert.equal(a.window.document.querySelectorAll('.prof-row').length,1);
+  assert.match(a.$('#profile-rows').textContent,/Inferred from scale/);
+  statusFilter.value='all'; statusFilter.dispatchEvent(new a.window.Event('change'));
   assert.equal(a.window.document.querySelectorAll('.prof-row').length,30);
   a.$('#profile-next').click(); assert.equal(a.window.document.querySelectorAll('.prof-row').length,3);
   a.$('#profile-compare').value='old';
@@ -340,6 +347,7 @@ test('profiles open the latest cached slot, page and filter entries, compare and
   a.type('#profile-search','no such menu'); assert.match(a.$('#profile-rows').textContent,/No entries match/);
   a.$('#profile-section').value='1';a.$('#profile-section').dispatchEvent(new a.window.Event('change'));await settle();
   assert.deepEqual(a.last('read_current_profile'),{key:'new',section:1});
+  assert.match(a.$('#profile-overview').textContent,/Global settingsISO sensitivityAuto/);
 });
 
 test('Deliver has its own button beside Finish/Reopen and works with open and uncreated catalogs', async t => {

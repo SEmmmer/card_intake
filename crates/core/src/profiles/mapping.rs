@@ -12,6 +12,7 @@ use std::sync::LazyLock;
 pub enum Status {
     Documented,
     Confirmed,
+    Inferred,
     Candidate,
     Unknown,
 }
@@ -36,9 +37,37 @@ impl Default for Meaning {
 #[derive(Deserialize)]
 struct BodyMap {
     model: String,
-    firmware: String,
+    file_version: String,
     layout: String,
     global: Vec<BodyRule>,
+    usb_source: String,
+    usb_groups: Vec<UsbGroup>,
+}
+#[derive(Deserialize)]
+struct UsbGroup {
+    name: String,
+    ids: Vec<u16>,
+    values: BTreeMap<String, String>,
+    #[serde(default)]
+    inferred: BTreeMap<String, String>,
+}
+
+impl UsbGroup {
+    fn observation(&self, bytes: &[u8]) -> Meaning {
+        let key = records::hex(bytes);
+        let (status, value) = if let Some(value) = self.values.get(&key) {
+            (Status::Confirmed, value.clone())
+        } else if let Some(value) = self.inferred.get(&key) {
+            (Status::Inferred, value.clone())
+        } else {
+            (Status::Candidate, format!("Untested combination ({key})"))
+        };
+        Meaning {
+            status,
+            fields: vec![(self.name.clone(), value)],
+            source: BODY.usb_source.clone(),
+        }
+    }
 }
 #[derive(Deserialize)]
 struct BodyRule {
@@ -105,7 +134,7 @@ static REFERENCE: LazyLock<Reference> = LazyLock::new(|| {
 #[derive(Clone, Copy)]
 pub(super) struct Scope<'a> {
     pub model: &'a str,
-    pub firmware: &'a str,
+    pub file_version: &'a str,
     pub layout: &'a str,
     pub section: usize,
 }
@@ -114,17 +143,27 @@ impl Scope<'_> {
     pub fn key(self, r: Record<'_>, occurrence: usize) -> String {
         format!(
             "{}/{}/{}/section-{}/0x{:04X}/{}x{}/{}",
-            self.model, self.firmware, self.layout, self.section, r.id, r.size, r.count, occurrence
+            self.model,
+            self.file_version,
+            self.layout,
+            self.section,
+            r.id,
+            r.size,
+            r.count,
+            occurrence
         )
+    }
+
+    fn matches_body_global(self) -> bool {
+        self.section == 0
+            && self.model == BODY.model
+            && self.file_version == BODY.file_version
+            && self.layout == BODY.layout
     }
 }
 
 pub(super) fn built_in(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
-    if scope.section != 0
-        || scope.model != BODY.model
-        || scope.firmware != BODY.firmware
-        || scope.layout != BODY.layout
-    {
+    if !scope.matches_body_global() {
         return None;
     }
     let rule = BODY
@@ -148,9 +187,56 @@ pub(super) fn built_in(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     })
 }
 
+/// Each tested control changed several bytes in separate global records.
+/// Only the complete observed combination identifies a tested value.
+pub(super) fn usb_groups(scope: Scope<'_>, rows: &[Record<'_>]) -> Vec<Meaning> {
+    if !scope.matches_body_global() {
+        return Vec::new();
+    }
+    BODY.usb_groups
+        .iter()
+        .filter_map(|group| {
+            let mut bytes = Vec::with_capacity(group.ids.len());
+            for id in &group.ids {
+                let mut matches = rows.iter().filter(|r| r.id == *id);
+                let record = matches.next()?;
+                if matches.next().is_some() || (record.size, record.count) != (1, 1) {
+                    return None;
+                }
+                bytes.push(*record.data.first()?);
+            }
+            Some(group.observation(&bytes))
+        })
+        .collect()
+}
+
+fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
+    if !scope.matches_body_global() || (r.size, r.count) != (1, 1) {
+        return None;
+    }
+    let group = BODY.usb_groups.iter().find(|g| g.ids.contains(&r.id))?;
+    if group.ids.len() == 1 {
+        return Some(group.observation(r.data));
+    }
+    let ids = group
+        .ids
+        .iter()
+        .map(|id| format!("0x{id:04X}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(Meaning {
+        status: Status::Candidate,
+        fields: vec![(
+            format!("{} (linked global record)", group.name),
+            format!("Observed together in {ids}. The role of each record is unverified."),
+        )],
+        source: BODY.usb_source.clone(),
+    })
+}
+
 fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     let exact =
-        scope.model == "ILCE-1M2" && scope.firmware == "4.00" && scope.layout == records::A1II;
+        scope.model == "ILCE-1M2" && scope.file_version == "4.00" && scope.layout == records::A1II;
     let memory = scope.section != 0;
     let key = |memory| (memory, r.id, r.size, r.count);
     let memory_specific = memory && REFERENCE.rules.contains_key(&key(true));
@@ -215,10 +301,10 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
 pub(super) fn meaning(scope: Scope<'_>, record: Record<'_>, owner: Option<&Entry>) -> Meaning {
     if let Some(entry) = owner {
         let mapped = entry.values.get(&value_key(record.data));
-        // A personal observation of one value does not invalidate a verified
-        // text or slot decoder when the photographer later renames it.
+        // Keep verified decoders for other values of the same record.
         if mapped.is_none()
             && let Some(known) = built_in(scope, record)
+                .or_else(|| usb_member(scope, record).filter(|m| m.status == Status::Confirmed))
         {
             return known;
         }
@@ -238,6 +324,7 @@ pub(super) fn meaning(scope: Scope<'_>, record: Record<'_>, owner: Option<&Entry
         };
     }
     built_in(scope, record)
+        .or_else(|| usb_member(scope, record))
         .or_else(|| reference(scope, record))
         .unwrap_or_default()
 }
@@ -328,11 +415,115 @@ pub(super) fn confirm(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scale_prediction_keeps_its_provenance_until_measured_on_camera() {
+        let group = UsbGroup {
+            name: "Scale".into(),
+            ids: vec![1],
+            values: BTreeMap::from([("00".into(), "Low".into())]),
+            inferred: BTreeMap::from([("00".into(), "Low".into()), ("01".into(), "Middle".into())]),
+        };
+        assert_eq!(group.observation(&[0]).status, Status::Confirmed);
+        assert_eq!(group.observation(&[1]).status, Status::Inferred);
+        assert_eq!(group.observation(&[2]).status, Status::Candidate);
+    }
+
+    #[test]
+    fn usb_observations_require_the_whole_global_group_in_the_tested_layout() {
+        let scope = Scope {
+            model: "ILCE-7RM6",
+            file_version: "1.00",
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let mut rows = [
+            (0x0349, &[0][..]),
+            (0x0e2c, &[0]),
+            (0x1037, &[0x1e]),
+            (0x1039, &[0x1e]),
+        ]
+        .map(|(id, data)| Record {
+            id,
+            data,
+            size: 1,
+            count: 1,
+            offset: 0,
+        });
+        let summary = usb_groups(scope, &rows);
+        assert_eq!(summary.len(), 1);
+        assert_eq!(summary[0].status, Status::Confirmed);
+        assert_eq!(summary[0].fields[0].1, "Auto");
+        let member = meaning(scope, rows[0], None);
+        assert_eq!(member.status, Status::Candidate);
+        assert!(member.fields[0].0.contains("linked global record"));
+
+        rows[0].data = &[0x0e];
+        assert_eq!(usb_groups(scope, &rows)[0].status, Status::Candidate);
+        assert!(usb_groups(scope, &rows[..3]).is_empty());
+        let mut ambiguous = rows.to_vec();
+        ambiguous.push(rows[0]);
+        assert!(usb_groups(scope, &ambiguous).is_empty());
+        for other in [
+            Scope {
+                section: 1,
+                ..scope
+            },
+            Scope {
+                file_version: "1.01",
+                ..scope
+            },
+            Scope {
+                model: "ILCE-1M2",
+                ..scope
+            },
+            Scope {
+                layout: "unverified",
+                ..scope
+            },
+        ] {
+            assert!(usb_groups(other, &rows).is_empty());
+            assert!(usb_member(other, rows[0]).is_none());
+        }
+    }
+
+    #[test]
+    fn spot_metering_uses_the_remembered_size_only_when_spot_is_selected() {
+        let scope = Scope {
+            model: "ILCE-7RM6",
+            file_version: "1.00",
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let ids = [0x0365, 0x0e40, 0x0e42, 0x04e9, 0x0e44, 0x0e46];
+        for (values, label) in [
+            ([0, 0, 0, 0, 0, 0], "Multi"),
+            ([0, 0, 0, 1, 1, 1], "Multi"),
+            ([2, 2, 2, 0, 0, 0], "Spot: Standard"),
+            ([2, 2, 2, 1, 1, 1], "Spot: Large"),
+        ] {
+            let rows: Vec<_> = ids
+                .iter()
+                .zip(&values)
+                .map(|(&id, v)| Record {
+                    id,
+                    size: 1,
+                    count: 1,
+                    offset: 0,
+                    data: std::slice::from_ref(v),
+                })
+                .collect();
+            let group = usb_groups(scope, &rows);
+            assert_eq!(group[0].status, Status::Confirmed);
+            assert_eq!(group[0].fields[0].1, label);
+        }
+    }
+
     #[test]
     fn owner_verified_text_fields_decode_new_values_only_on_the_verified_body_and_layout() {
         let scope = Scope {
             model: "ILCE-7RM6",
-            firmware: "1.00",
+            file_version: "1.00",
             layout: &BODY.layout,
             section: 0,
         };
@@ -359,7 +550,7 @@ mod tests {
         assert!(
             built_in(
                 Scope {
-                    firmware: "2.00",
+                    file_version: "2.00",
                     ..scope
                 },
                 r
@@ -396,7 +587,7 @@ mod tests {
     fn the_public_definition_is_authoritative_only_for_its_exact_layout() {
         let exact = Scope {
             model: "ILCE-1M2",
-            firmware: "4.00",
+            file_version: "4.00",
             layout: records::A1II,
             section: 0,
         };

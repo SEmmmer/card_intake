@@ -159,10 +159,10 @@ fn scope<'a>(
 ) -> mapping::Scope<'a> {
     mapping::Scope {
         model: profile.model.as_deref().unwrap_or("Unknown"),
-        firmware: profile
+        file_version: profile
             .fields
             .iter()
-            .find(|v| v.0 == "Firmware")
+            .find(|v| v.0 == decode::SONY_VERSION_FIELD)
             .map(|v| v.1.as_str())
             .unwrap_or("Unknown"),
         layout: &doc.layout,
@@ -205,12 +205,6 @@ fn header(profile: &mut Profile, bytes: &[u8]) {
         decode::nikon(profile, bytes.get(..32).unwrap_or_default());
     } else if profile.kind == "Sony camera settings" {
         decode::sony(profile, bytes);
-        // A valid SONY1 header uses this representation even if its menu layout is new.
-        if records::valid_header(bytes) && !profile.fields.iter().any(|v| v.0 == "Firmware") {
-            profile
-                .fields
-                .push(("Firmware".into(), format!("{}.{:02}", bytes[54], bytes[55])));
-        }
     } else if let Some(n) = profile
         .source
         .file_stem()
@@ -347,6 +341,8 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .iter()
         .filter_map(|&r| mapping::built_in(global, r))
         .collect();
+    view.highlights
+        .extend(mapping::usb_groups(global, &doc.sections[0]));
     let mut occurrences = HashMap::<u16, usize>::new();
     for &r in rows {
         let occurrence = occurrences.entry(r.id).or_default();
@@ -365,8 +361,9 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
             meaning: mapping::meaning(selected, r, owner),
         });
     }
-    let known_a1 =
-        global.model == "ILCE-1M2" && global.firmware == "4.00" && global.layout == records::A1II;
+    let known_a1 = global.model == "ILCE-1M2"
+        && global.file_version == "4.00"
+        && global.layout == records::A1II;
     view.sections = doc
         .sections
         .iter()
@@ -433,7 +430,8 @@ pub fn compare(
         || current.layout != previous.layout
     {
         return Err(
-            "Choose an export with the same camera model, firmware and record layout.".into(),
+            "Choose an export with the same camera model, CAMSET header version and record layout."
+                .into(),
         );
     }
     if section >= current.sections.len() {

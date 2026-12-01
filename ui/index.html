@@ -394,7 +394,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .app-page { padding-block: 24px 48px; }
 .prof-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(16px, 2.5vw, 28px); margin-top: 16px; min-width: 0; }
 .prof-card h3 { font-family: var(--font-display); font-size: 22px; margin: 0 0 10px; }
-.prof-card h4 { margin: 0; font-size: 14px; }
+.prof-card h4, .prof-highlight h5 { margin: 0; font-size: 14px; }
 .prof-picker, .prof-controls, .prof-paging { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
 .prof-picker label, .prof-controls label, .prof-edit label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .prof-picker select, .prof-controls select, .prof-controls input, .prof-edit input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; max-width: 100%; }
@@ -665,6 +665,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
           <label id="profile-raw-label" hidden>Raw page<input id="profile-raw-page" type="number" min="1" step="1"></label>
           <label>Show<select id="profile-status">
             <option value="all">All entries</option><option value="known">Documented or confirmed</option>
+            <option value="inferred">Inferred from scale</option>
             <option value="candidate">Needs confirmation</option><option value="unknown">Unmapped</option>
           </select></label>
           <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>

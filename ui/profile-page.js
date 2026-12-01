@@ -4,7 +4,7 @@ window.mountIntakePages = function (api) {
   const { invoke, esc, fmt, baseName } = api;
   const $ = id => document.getElementById(id);
   const pages = ["intake", "imports", "profiles"];
-  const labels = { documented: "Documented", confirmed: "Confirmed on camera", candidate: "Needs confirmation", unknown: "Unmapped" };
+  const labels = { documented: "Documented", confirmed: "Confirmed on camera", inferred: "Inferred from scale", candidate: "Needs confirmation", unknown: "Unmapped" };
   const perPage = 30;
   const scrollPositions = {};
   let active, files = [], key = "", view = null, page = 0, revision = 0, dirty = true;
@@ -200,10 +200,11 @@ window.mountIntakePages = function (api) {
     if (view.digest) paths.push(["SHA-256",view.digest]);
     if (view.layout) paths.push(["Layout fingerprint",view.layout],["Local mapping",view.mapping_path]);
     const highlights = view.highlights.map(h => h.fields.map(([name,value]) =>
-      '<div class="prof-highlight"><h4>' + esc(name) + '</h4><div class="prof-value">' + esc(value) +
+      '<div class="prof-highlight"><h5>' + esc(name) + '</h5><div class="prof-value">' + esc(value) +
       '</div><small class="muted">' + esc(labels[h.status]) + ' · ' + sourceText(h.source) + '</small></div>').join("")).join("");
     $("profile-overview").innerHTML = '<div class="muted">' + esc(p.kind) + '</div><h3>' + esc(p.model || baseName(p.source)) +
-      '</h3><dl class="prof-facts">' + pairs(facts) + '</dl>' + (highlights ? '<div class="prof-highlights">' + highlights + '</div>' : '') +
+      '</h3><dl class="prof-facts">' + pairs(facts) + '</dl>' +
+      (highlights ? '<section><h4>Global settings</h4><div class="prof-highlights">' + highlights + '</div></section>' : '') +
       '<details><summary>File locations and identification</summary><dl class="prof-paths">' + pairs(paths) + '</dl>' +
       (view.reference_license ? '<details><summary>Camset mapping license</summary><pre class="prof-hex">' + esc(view.reference_license) + '</pre></details>' : '') + '</details>' +
       (view.notice ? '<p class="health-note">' + esc(view.notice) + '</p>' : '');
@@ -237,14 +238,14 @@ window.mountIntakePages = function (api) {
   function renderRows() {
     if (!view) return;
     const status = $("profile-status").value, query = $("profile-search").value.trim().toLowerCase();
-    const counts = { documented: 0, confirmed: 0, candidate: 0, unknown: 0 };
+    const counts = { documented: 0, confirmed: 0, inferred: 0, candidate: 0, unknown: 0 };
     const filtered = [];
     view.rows.forEach((r,i) => {
       if (difference && !Object.hasOwn(difference.previous,r.offset)) return;
       counts[r.status]++; if (match(r,query,status)) filtered.push(i);
     });
     const text = view.raw_pages ? "Raw page " + fmt(view.section+1) + " of " + fmt(view.raw_pages)
-      : Object.keys(counts).map(k => fmt(counts[k]) + " " + labels[k].toLowerCase()).join(" · ");
+      : Object.keys(counts).filter(k => k !== "inferred" || counts[k]).map(k => fmt(counts[k]) + " " + labels[k].toLowerCase()).join(" · ");
     $("profile-counts").textContent = text;
     page = Math.max(0,Math.min(page,Math.ceil(filtered.length/perPage)-1));
     const start = page*perPage, end = Math.min(start+perPage,filtered.length);
@@ -268,7 +269,7 @@ window.mountIntakePages = function (api) {
     const bound = { key, digest:view.digest, section:view.section, offset:row.offset };
     const data = row.fields.map(([name,value]) => '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + '</div></div>').join("");
     const source = row.source ? '<p class="prof-meta">Mapping · ' + sourceText(row.source) + '</p>' : '';
-    const canConfirm = !view.raw_pages && (row.status === "unknown" || row.status === "candidate" || row.source === "Local mapping");
+    const canConfirm = !view.raw_pages && (["unknown","candidate","inferred"].includes(row.status) || row.source === "Local mapping");
     const previous = difference ? '<details open><summary>Previous raw bytes</summary><pre class="prof-hex">' +
       esc((difference.previous[row.offset].match(/.{1,2}/g)||[]).join(" ")) + '</pre></details>' : '';
     const bytes = row.raw.match(/../g) || [];

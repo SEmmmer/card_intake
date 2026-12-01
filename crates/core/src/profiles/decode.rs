@@ -1,6 +1,8 @@
 use super::{Profile, records};
 use chrono::{NaiveDate, NaiveDateTime};
 
+pub(super) const SONY_VERSION_FIELD: &str = "CAMSET header version";
+
 /// NCSET010 and NCSET013 share a Nikon header with the total file length and
 /// two fixed-width text fields. The version is reported as written in the file.
 pub(super) fn nikon(profile: &mut Profile, bytes: &[u8]) {
@@ -80,14 +82,17 @@ pub(super) fn sony(profile: &mut Profile, bytes: &[u8]) {
                 .fields
                 .push(("Photo filename prefix".into(), prefix.into()));
         }
-    } else if matches!(model, "ILCE-1M2" | "ILCE-7RM6")
-        && let Some(header) = bytes.get(..60)
+    } else if let Some(header) = bytes.get(..60)
         && records::valid_header(header)
     {
+        // An α7R VI running firmware 1.01 exports a 1.00 header.
         profile.fields.push((
-            "Firmware".into(),
+            SONY_VERSION_FIELD.into(),
             format!("{}.{:02}", header[54], header[55]),
         ));
+        if !matches!(model, "ILCE-1M2" | "ILCE-7RM6") {
+            return;
+        }
         if let Some(system) = ["NTSC", "PAL"].get(header[56] as usize) {
             profile
                 .fields

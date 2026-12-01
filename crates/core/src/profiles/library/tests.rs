@@ -92,6 +92,11 @@ fn current_slots_are_read_offline_and_all_sections_and_raw_records_are_preserved
     assert_eq!(list[0].key, Path::new(KEY));
     let p = read(t.path(), KEY.as_ref(), 0).unwrap();
     assert_eq!(p.profile.model.as_deref(), Some("ILCE-7RM6"));
+    assert!(
+        p.profile
+            .fields
+            .contains(&("CAMSET header version".into(), "1.00".into()))
+    );
     assert_eq!(p.total, 3);
     assert_eq!(p.sections.len(), 2);
     assert_eq!(p.rows[0].meaning.status, Status::Candidate);
