@@ -1258,6 +1258,7 @@ fn main() {
                 busy::open(&state.local_data);
             }
             app.manage(state);
+            app.manage(profile_page::editor::PendingWrite::default());
             // The window opens only now (`create` is false in tauri.conf.json), so its
             // page never asks for what isn't there yet.
             for window in &app.config().app.windows {
@@ -1311,6 +1312,12 @@ fn main() {
             profile_page::write_current_profile,
             profile_page::compare_current_profiles,
             profile_page::confirm_profile_mapping,
+            profile_page::editor::open_profile_emulator,
+            profile_page::editor::saved_profile_edits,
+            profile_page::editor::preview_profile_edits,
+            profile_page::editor::save_profile_edits,
+            profile_page::editor::prepare_edited_profile_write,
+            profile_page::editor::write_edited_profile,
             get_settings,
             save_nas_root,
             check_nas,

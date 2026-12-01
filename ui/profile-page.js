@@ -13,6 +13,7 @@ window.mountIntakePages = function (api) {
   let before = "", difference = null;
   let targets = [], picked = "", checking = false, checked = false, targetError = "";
   let writing = false, writeResult = null;
+  const emulator = window.mountProfileEmulator(api);
 
   function activate(id) {
     if (!pages.includes(id)) id = "intake";
@@ -20,6 +21,7 @@ window.mountIntakePages = function (api) {
     const scroll = document.scrollingElement || document.documentElement;
     if (active) scrollPositions[active] = scroll.scrollTop;
     active = id;
+    if (id !== "profiles") emulator.leave();
     pages.forEach(name => {
       const chosen = name === id, tab = $("tab-" + name);
       tab.setAttribute("aria-selected", String(chosen));
@@ -57,6 +59,7 @@ window.mountIntakePages = function (api) {
       $("profile-files").innerHTML = files.map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
       if (!selected) {
         key = ""; view = null; dirty = false;
+        emulator.setProfile("",null);
         $("profile-content").hidden = true;
         message("No current profiles yet. Import a card containing saved camera settings.");
         return;
@@ -91,6 +94,7 @@ window.mountIntakePages = function (api) {
         }
       }
       view = data; dirty = false; page = 0;
+      emulator.setProfile(key,view);
       renderOverview();
       renderWrite();
       renderRows();
@@ -99,6 +103,7 @@ window.mountIntakePages = function (api) {
     } catch (e) {
       if (token !== revision) return;
       view = null; dirty = true;
+      emulator.setProfile("",null);
       message("Couldn't read this current profile. " + e);
     }
   }
@@ -135,15 +140,16 @@ window.mountIntakePages = function (api) {
 
   function renderWrite() {
     const target = chosenTarget(), busy = api.busy();
+    emulator.setTargets(targets,busy);
     if (writeResult?.scope !== writeScope(target)) writeResult = null;
     const conflict = !!writeResult?.existing;
     $("profile-target").disabled = writing || targets.length < 2;
-    $("profile-write").disabled = busy || writing || conflict || !target || !view?.card_source;
+    $("profile-write").disabled = busy || writing || conflict || !target || !view?.card_source || !!view?.edited_copy;
     $("profile-conflict").hidden = !conflict || writing;
     $("profile-replace").disabled = busy;
     $("profile-destination").textContent = target && view?.card_source ? api.importedPath(target.root,view.card_source) : "";
     const status = writing ? "Writing and verifying the profile…" : writeResult?.message || (
-      !view ? "" : !view.card_source ? "Import the original card to record the destination for this version."
+      !view ? "" : view.edited_copy ? "Open this saved copy in Emulator → Changes to write it to a card." : !view.card_source ? "Import the original card to record the destination for this version."
       : busy ? "Waiting for the current job to finish." : targetError ? "Couldn't list cards. " + targetError
       : !checked ? "Checking card readers…" : !targets.length ? "Insert a camera card to write this profile."
       : !target ? "Choose which card to write to." : "");
@@ -152,7 +158,7 @@ window.mountIntakePages = function (api) {
 
   async function writeProfile(replacing) {
     const card = chosenTarget(), scope = writeScope(card);
-    if (!view?.card_source || !card || writing || api.busy()) return;
+    if (!view?.card_source || view.edited_copy || !card || writing || api.busy()) return;
     const replace = replacing && writeResult?.scope === scope ? writeResult.existing : null;
     if (replacing && !replace) return;
     const selection = { key, digest:view.digest, source:view.card_source, replace };

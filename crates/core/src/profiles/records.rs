@@ -19,13 +19,16 @@ pub(super) fn body(bytes: &[u8]) -> Result<&[u8], &'static str> {
         return Err("The file ends before its checksum.");
     }
     let (data, footer) = bytes[60..].split_at(bytes.len() - 64);
-    let sum = data
-        .iter()
-        .fold(0u32, |sum, b| sum.wrapping_add(u32::from(*b)));
+    let sum = checksum(data);
     if sum != u32::from_le_bytes(footer.try_into().unwrap()) {
         return Err("Body checksum did not match.");
     }
     Ok(data)
+}
+
+pub(super) fn checksum(data: &[u8]) -> u32 {
+    data.iter()
+        .fold(0u32, |sum, b| sum.wrapping_add(u32::from(*b)))
 }
 
 #[derive(Clone, Copy)]

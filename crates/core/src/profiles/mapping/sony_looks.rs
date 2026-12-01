@@ -93,6 +93,27 @@ fn summary(name: String, values: impl Iterator<Item = (String, Status, i32)>) ->
     })
 }
 
+pub(super) fn bindings(rows: &[Record<'_>]) -> Vec<super::editor::Binding> {
+    let mut bindings = Vec::new();
+    for (i, &(id, name, limits)) in CONTROLS.iter().enumerate() {
+        let Some(&row) = rows.iter().find(|r| r.id == id) else {
+            continue;
+        };
+        for look in &LOOKS {
+            if let Some((Status::Confirmed | Status::Inferred, n)) = read(row, i, look) {
+                bindings.push(super::editor::Binding::look(
+                    format!("{} · {name}", look.name),
+                    row.offset + look.word * 4,
+                    n,
+                    limits[0],
+                    limits[limits.len() - 1],
+                ));
+            }
+        }
+    }
+    bindings
+}
+
 pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     if !scope.matches_body_global() {
         return None;

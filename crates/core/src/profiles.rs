@@ -2,6 +2,7 @@
 
 mod archive;
 mod decode;
+pub mod emulator;
 pub mod library;
 mod mapping;
 mod records;

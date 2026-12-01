@@ -502,6 +502,434 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .copy-job-result.warn { color: var(--warn); }
 #send-job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 12px; }
 </style>
+<style>
+/* Camera-native navigation stays inside the LCD; file operations use Card Intake controls. */
+.profile-tabs {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  margin-top: 12px;
+}
+.profile-tabs [role="tab"] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 1px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.profile-tabs [aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.emu-toolbar {
+  margin-top: 18px;
+  align-items: end;
+}
+.emu-toolbar label:first-child {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.emu-toolbar label:last-child {
+  flex: 0 1 auto;
+}
+.emu-tabs {
+  gap: 18px;
+}
+#emu-count {
+  font: 12px var(--font-mono);
+  margin-left: 4px;
+  color: var(--muted);
+}
+#emu-state:empty,
+#emu-write-status:empty {
+  display: none;
+}
+.emu-tools {
+  display: flex;
+  gap: 10px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+.emu-tools input[type="search"] {
+  min-width: 8em;
+  flex: 1 1 160px;
+  max-width: 340px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.emu-tools label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.emu-dial {
+  display: inline-flex;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  padding: 2px;
+  border-radius: 6px;
+}
+.emu-dial button {
+  font: 600 13px var(--font-body, sans-serif);
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 11px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.emu-dial [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.sony-screen {
+  --category: #c4294c;
+  --select: #ca4c13;
+  --lcdtext: #f7f7f5;
+  --lcdmuted: #a9aeb7;
+  color-scheme: dark;
+  margin: 0 auto 20px 0;
+  width: 100%;
+  max-width: 980px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  background: #111216;
+  border: 5px solid #242529;
+  border-radius: 9px;
+  color: var(--lcdtext);
+  box-shadow: 0 2px 6px #0002;
+  font-family: "Barlow Semi Condensed", "Microsoft YaHei UI", "Yu Gothic UI", sans-serif;
+  font-size: clamp(14px, 1.65vw, 19px);
+  line-height: 1.35;
+  overflow: hidden;
+}
+.sony-screen * {
+  box-sizing: border-box;
+}
+.sony-screen button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  letter-spacing: normal;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  box-shadow: none;
+  min-width: 0;
+}
+.sony-screen button:focus-visible,
+.sony-screen input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+.sony-header,
+.sony-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #17181c;
+  padding: 0.42em 0.8em;
+}
+.sony-header {
+  border-bottom: 1px solid #47484d;
+  font-weight: 600;
+}
+.sony-header strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sony-header > span {
+  white-space: nowrap;
+  color: #dadbdd;
+  font-size: 0.84em;
+  font-variant-numeric: tabular-nums;
+}
+.sony-body {
+  --lcd-height: clamp(300px, 51cqw, 464px);
+  display: flex;
+  height: var(--lcd-height);
+  overflow: hidden;
+  min-width: 0;
+  background: linear-gradient(115deg, #1b1c21, #101115 58%);
+}
+.sony-rail {
+  flex: 0 0 clamp(32px, 6%, 58px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #0b0c0e;
+  padding: 2px 2px 3px 0;
+}
+.sony-rail button {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  flex: 1;
+  color: #fff;
+  background: color-mix(in srgb, var(--rail) 67%, #17181c);
+}
+.sony-rail button[aria-current="true"] {
+  background: var(--rail);
+  box-shadow: inset 3px 0 #fff;
+}
+.sony-rail svg {
+  width: 54%;
+  max-width: 27px;
+  height: 60%;
+}
+.sony-groups {
+  flex: 0 0 33%;
+  overflow: auto;
+  min-width: 0;
+  border-right: 1px solid #56575c;
+  background: #222329;
+}
+.sony-groups button {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  width: 100%;
+  min-height: 2.45em;
+  padding: 4px 5px 4px 0;
+  border-bottom: 1px solid #34353a;
+  overflow-wrap: anywhere;
+}
+.sony-groups i {
+  flex: 0 0 1.65em;
+  text-align: center;
+  background: var(--category);
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sony-groups [aria-current="true"],
+.sony-screen .sony-row:focus-visible,
+.sony-main-grid button:focus-visible {
+  background: var(--select);
+  color: #fff;
+}
+.sony-list,
+.sony-detail,
+.sony-results {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #696a70 #202125;
+}
+.sony-detail,
+.sony-results {
+  background: #212227;
+}
+.sony-list {
+  background: #24252a;
+}
+.sony-screen .sony-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55em;
+  width: 100%;
+  min-height: 2.45em;
+  padding: 0.34em 0.65em;
+  border-bottom: 1px solid #3c3d43;
+}
+.sony-row span,
+.sony-row b {
+  overflow-wrap: anywhere;
+}
+.sony-groups button,
+.sony-list > .sony-row {
+  min-height: calc(var(--lcd-height) / 7);
+}
+.sony-row b {
+  color: #d0d2d7;
+  font-size: 0.86em;
+  font-weight: 500;
+  text-align: right;
+}
+.sony-row.gap b,
+.sony-row.camera b {
+  font-size: 0.72em;
+  color: var(--lcdmuted);
+}
+.sony-screen .sony-row:hover,
+.sony-groups button:not([aria-current="true"]):hover,
+.sony-main-grid button:hover {
+  background: #484950;
+}
+.sony-screen .sony-row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--select);
+}
+.sony-results small {
+  display: block;
+  color: var(--lcdmuted);
+  font-size: 0.65em;
+  margin-bottom: 2px;
+}
+.sony-notice,
+.sony-input {
+  padding: 1.35em;
+  line-height: 1.5;
+}
+.sony-input {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.sony-input label {
+  display: grid;
+  gap: 8px;
+}
+.sony-input input {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid #999;
+  background: #101114;
+  color: white;
+  padding: 7px 10px;
+}
+.sony-input small,
+.sony-notice p {
+  color: var(--lcdmuted);
+}
+.sony-screen .sony-set {
+  background: var(--select);
+  padding: 0.3em 1.2em;
+}
+.sony-footer {
+  justify-content: flex-end;
+  min-height: 2em;
+  font-size: 0.78em;
+  color: #d2d3d7;
+  border-top: 1px solid #47484d;
+}
+.sony-footer .sony-mode {
+  margin-right: auto;
+  color: #b6bac2;
+}
+.sony-footer button {
+  padding: 0.1em 0.4em;
+}
+.sony-footer kbd {
+  font: 600 0.82em sans-serif;
+  border: 1px solid #aaa;
+  border-radius: 2px;
+  padding: 1px 3px;
+}
+.sony-main-grid {
+  flex: 1;
+  display: grid;
+  align-content: stretch;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  min-width: 0;
+  overflow: auto;
+}
+.sony-main-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  background: #292a30;
+  padding: 0.4em 0.55em;
+  overflow-wrap: anywhere;
+}
+.sony-main-grid small {
+  display: block;
+  font-size: 0.72em;
+  color: var(--lcdmuted);
+}
+.sony-main-grid strong {
+  font-size: 1.13em;
+  line-height: 1.15;
+}
+.emu-review,
+.emu-card-write {
+  max-width: 980px;
+}
+.emu-diff-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  margin: 14px 0;
+  table-layout: fixed;
+}
+.emu-diff-table th,
+.emu-diff-table td {
+  text-align: left;
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.emu-diff-table th {
+  color: var(--muted);
+  font-size: 12px;
+}
+.emu-diff-table th:last-child {
+  width: 60px;
+}
+.emu-diff-table del {
+  color: var(--muted);
+}
+.emu-diff-table ins {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.emu-save {
+  margin-top: 18px;
+}
+#emu-write-path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+#emu-file-path {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .emu-tools {
+    gap: 8px;
+  }
+  .sony-screen {
+    font-size: 14px;
+    border-width: 3px;
+  }
+  .sony-groups {
+    flex-basis: 32%;
+  }
+  .sony-groups i {
+    flex-basis: 1.2em;
+  }
+  .sony-screen .sony-row {
+    align-items: start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sony-row b {
+    text-align: left;
+  }
+  .sony-main-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .emu-diff-table {
+    font-size: 13px;
+  }
+}
+</style>
 </head>
 <body>
 
@@ -643,8 +1071,13 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   <section id="page-profiles" class="app-page" role="tabpanel" aria-labelledby="tab-profiles" hidden>
     <div class="sec-head"><h2 class="sec-title">Camera profiles</h2><button type="button" class="btn-quiet" id="profile-refresh">Refresh</button></div>
     <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
-    <p id="profile-state" role="status" aria-live="polite"></p>
-    <div id="profile-content" hidden>
+      <div class="profile-tabs" role="tablist" aria-label="Camera profile views">
+        <button type="button" role="tab" id="profile-details-tab" aria-controls="profile-details-panel" aria-selected="true">Profile details</button>
+        <button type="button" role="tab" id="emulator-tab" aria-controls="emulator-panel" aria-selected="false" tabindex="-1">Emulator</button>
+      </div>
+      <div id="profile-details-panel" role="tabpanel" aria-labelledby="profile-details-tab">
+      <p id="profile-state" role="status" aria-live="polite"></p>
+      <div id="profile-content" hidden>
       <div class="prof-card prof-write" role="group" aria-label="Write profile to card">
         <div class="prof-picker"><label for="profile-target">Destination card</label><select id="profile-target"></select></div>
         <button type="button" class="btn-small" id="profile-write" disabled>Write to inserted card</button>
@@ -678,7 +1111,49 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
         <div id="profile-rows"></div>
         <div class="prof-paging"><button type="button" class="btn-quiet" id="profile-prev">Previous</button><span id="profile-range" aria-live="polite"></span><button type="button" class="btn-quiet" id="profile-next">Next</button></div>
       </section>
-    </div>
+      </div>
+      </div>
+      <section id="emulator-panel" role="tabpanel" aria-labelledby="emulator-tab" hidden>
+        <div class="emu-toolbar prof-controls">
+          <label>Profile version<select id="emu-version"></select></label>
+          <label>Menu language<select id="emu-language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+        </div>
+        <div class="profile-tabs emu-tabs" role="tablist" aria-label="Emulator views">
+          <button type="button" role="tab" id="emu-menu-tab" aria-controls="emu-menu-panel" aria-selected="true">Camera menu</button>
+          <button type="button" role="tab" id="emu-diff-tab" aria-controls="emu-diff-panel" aria-selected="false" tabindex="-1">Changes <span id="emu-count">0</span></button>
+        </div>
+        <p id="emu-state" role="status" class="muted"></p>
+        <div id="emu-menu-panel" role="tabpanel" aria-labelledby="emu-menu-tab">
+          <div class="emu-tools">
+            <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
+              <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
+            </div>
+            <input type="search" id="emu-search" aria-label="Search camera menu" placeholder="Search menu">
+            <label><input type="checkbox" id="emu-gaps"> Mapping gaps</label>
+          </div>
+          <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+        </div>
+        <div id="emu-diff-panel" role="tabpanel" aria-labelledby="emu-diff-tab" hidden>
+          <div class="prof-card emu-review">
+            <h3 id="emu-diff-title">Changes to this profile</h3>
+            <div id="emu-diff"></div>
+            <details id="emu-file" hidden><summary>Saved file location</summary><p id="emu-file-path"></p></details>
+            <div class="prof-controls emu-save" id="emu-save-box">
+              <label>Copy name<input id="emu-label" maxlength="56" placeholder="Edited copy"></label>
+              <button type="button" class="btn" id="emu-save" disabled>Confirm &amp; save copy</button>
+            </div>
+          </div>
+          <div class="prof-card emu-card-write" id="emu-write-box" hidden>
+            <h3>Write saved copy to card</h3>
+            <div class="prof-controls"><label>Destination card<select id="emu-card"><option value="">No card detected</option></select></label>
+              <button type="button" class="btn-small" id="emu-prepare">Review destination</button></div>
+            <div id="emu-write-confirm" hidden><p id="emu-write-path"></p>
+              <button type="button" class="btn" id="emu-write">Double-click to confirm write</button>
+              <button type="button" class="btn-quiet" id="emu-cancel-write">Cancel</button></div>
+            <p role="status" id="emu-write-status"></p>
+          </div>
+        </div>
+      </section>
   </section>
 
   <div class="overlay" id="deliver-dialog" hidden>
@@ -704,6 +1179,1858 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
+// Factual menu order, labels and mode availability from the Sony ILCE-7RM6 Help Guide.
+// The paths point to measured controls in the camera mapping; absent controls stay visible.
+window.sonyMenuCatalog = [
+  { id: "shoot", name: ["Shooting", "拍摄"], groups: [
+    { name: ["Image Quality/Rec", "影像质量/记录"], items: [
+      {"name": ["JPEG/HEIF Switch", "JPEG/HEIF切换"], "mode": "still", "controls": ["JPEG/HEIF switch"]},
+      {"name": ["Image Quality Settings: File Format", "影像质量设置: 文件格式"], "mode": "still", "controls": ["Still image file format"]},
+      {"name": ["Image Quality Settings: RAW File Type", "影像质量设置: RAW文件类型"], "mode": "still", "controls": ["RAW file type"]},
+      {"name": ["Image Quality Settings: JPEG Quality", "影像质量设置: JPEG影像质量"], "mode": "still", "controls": ["JPEG/HEIF quality"]},
+      {"name": ["Image Quality Settings: HEIF Quality", "影像质量设置: HEIF影像质量"], "mode": "still", "controls": ["JPEG/HEIF quality"]},
+      {"name": ["Image Quality Settings: JPEG Image Size", "影像质量设置: JPEG影像尺寸"], "mode": "still", "controls": ["JPEG/HEIF image size"]},
+      {"name": ["Image Quality Settings: HEIF Image Size", "影像质量设置: HEIF影像尺寸"], "mode": "still", "controls": ["JPEG/HEIF image size"]},
+      {"name": ["Aspect Ratio", "纵横比"], "mode": "still", "controls": ["Still photo aspect ratio"]},
+      {"name": ["File Format", "文件格式"], "mode": "both", "controls": ["Movie file format"]},
+      {"name": ["Movie Settings", "动态影像设置"], "mode": "both", "controls": ["Recording frame rate", "Stored frame rate for XAVC S HD", "Record setting for XAVC S HD at 60p"]},
+      {"name": ["S&Q Settings", "慢和快设置"], "mode": "movie", "controls": ["S&Q recording frame rate for XAVC S HD", "S&Q capture frame rate", "S&Q record setting for XAVC S HD at 60p"]},
+      {"name": ["Time-lapse Settings", "缩时摄影设置"], "mode": "movie", "controls": ["Time-lapse shooting interval", "Time-lapse recording frame rate for XAVC S HD", "Time-lapse record setting for XAVC S HD at 24p"]},
+      {"name": ["4K angle of view Priority", "4K动态影像视角优先"], "mode": "movie"},
+      {"name": ["Log Shooting Setting", "Log拍摄设置"], "mode": "movie"},
+      {"name": ["Proxy Settings", "Proxy设置"], "mode": "movie", "controls": ["@proxyToggle", "Proxy file format", "Stored proxy quality"]},
+      {"name": ["APS-C/S35 Shooting", "APS-C/S35 拍摄"], "mode": "both", "controls": ["APS-C/Super 35mm"]},
+      {"name": ["Long Exposure NR", "长时曝光降噪"], "mode": "still", "controls": ["Long exposure noise reduction (stored preference)"]},
+      {"name": ["High ISO NR", "高ISO降噪"], "mode": "still", "controls": ["High ISO noise reduction"]},
+      {"name": ["HLG Still Image", "HLG静态影像"], "mode": "still"},
+      {"name": ["Color Space", "色彩空间"], "mode": "still", "controls": ["Color space"]},
+      {"name": ["Lens Compensation", "镜头补偿"], "mode": "both", "controls": ["Lens shading compensation", "Chromatic aberration compensation", "Distortion compensation"]},
+    ] },
+    { name: ["Media", "媒体"], items: [
+      {"name": ["Format", "格式化"], "mode": "both", "camera": true},
+      {"name": ["Recording Media · Still", "摄像媒体 · 静止影像"], "mode": "both"},
+      {"name": ["Recording Media · Movie", "摄像媒体 · 动态影像"], "mode": "both"},
+      {"name": ["Rec. Media Settings: Auto Switch Media Card", "摄像媒体设置: 自动切换摄像媒体卡"], "mode": "both"},
+      {"name": ["Recover Image DB", "修复影像数据库"], "mode": "both", "camera": true},
+    ] },
+    { name: ["File", "文件"], items: [
+      {"name": ["File/Folder Settings", "文件/文件夹设置"], "mode": "still", "controls": ["Still photo filename prefix"]},
+      {"name": ["Select REC Folder", "选择REC文件夹"], "mode": "still", "camera": true},
+      {"name": ["Create New Folder", "新文件夹"], "mode": "still", "camera": true},
+      {"name": ["IPTC Information", "IPTC信息"], "mode": "still", "camera": true},
+      {"name": ["Copyright Info", "版权信息"], "mode": "still", "camera": true},
+      {"name": ["Write Serial Number", "写入序列号"], "mode": "both"},
+      {"name": ["File Settings", "文件设置"], "mode": "movie"},
+    ] },
+    { name: ["Shooting Mode", "照相模式"], items: [
+      {"name": ["Exposure Ctrl Type", "曝光控制类型"], "mode": "movie"},
+      {"name": ["Camera Set. Memory", "拍摄设置存储"], "mode": "both", "controls": ["@memories"]},
+      {"name": ["Change Title", "标题变更"], "mode": "both", "controls": ["@titles"]},
+      {"name": ["Automatic Update", "自动更新"], "mode": "both"},
+      {"name": ["Shoot Mode", "照相模式"], "mode": "both"},
+      {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "still"},
+      {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
+      {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
+      {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
+      {"name": ["Reg. Custom Shoot Set", "注册自定义拍摄设置"], "mode": "still"},
+    ] },
+    { name: ["Drive Mode", "拍摄模式"], items: [
+      {"name": ["Drive Mode", "拍摄模式"], "mode": "still", "controls": ["Drive mode", "Stored continuous shooting speed", "Stored single self-timer delay", "Stored continuous self-timer"]},
+      {"name": ["Drive Mode Limit", "拍摄模式限制"], "mode": "still"},
+      {"name": ["Cont. Shooting Speed", "连拍速度"], "mode": "still", "controls": ["Electronic shutter continuous speed · Hi+", "Electronic shutter continuous speed · Hi", "Electronic shutter continuous speed · Mid", "Electronic shutter continuous speed · Lo"]},
+      {"name": ["Cnt Sht Spd Bst Settings", "连拍速度加快设置"], "mode": "still", "controls": ["Continuous shooting speed boost"]},
+      {"name": ["Pre-Capture Settings", "预拍摄设置"], "mode": "still", "controls": ["@preCaptureToggle", "Pre-capture recording time", "Pre-capture trigger"]},
+      {"name": ["Bracket Settings", "阶段曝光设置"], "mode": "still", "controls": ["Exposure bracket order", "Focus bracket order", "Focus bracket step width", "Focus bracket number of shots", "Focus bracket shooting interval", "Focus bracket first-frame exposure lock"]},
+      {"name": ["Interval Shoot Func.", "间隔拍摄功能"], "mode": "still", "controls": ["Interval between shots", "Interval shooting start delay", "Interval shooting number of shots", "Interval shooting AE tracking sensitivity", "Interval shooting interval priority", "Interval shooting shutter type"]},
+    ] },
+    { name: ["Composite RAW Sht.", "RAW接片拍摄"], items: [
+      {"name": ["Pixel Shift Multi Shoot.", "像素转换多重拍摄"], "mode": "still", "camera": true},
+      {"name": ["NR Shooting Settings", "降噪拍摄设置"], "mode": "still", "controls": ["Noise reduction shooting image count", "Noise reduction shooting RAW type"]},
+      {"name": ["Shooting for HDR Set", "HDR拍摄设置"], "mode": "still"},
+    ] },
+    { name: ["Shutter/Silent", "快门/静音"], items: [
+      {"name": ["Silent Mode Settings", "静音模式设置"], "mode": "both", "controls": ["Silent mode", "Silent mode aperture drive in AF"]},
+      {"name": ["Shutter Type", "快门类型"], "mode": "still", "controls": ["Shutter type"]},
+      {"name": ["e-Front Curtain Shut.", "电子前帘快门"], "mode": "still", "controls": ["Electronic front curtain shutter"]},
+      {"name": ["Release Lag/Start Disp.", "延迟释放/开始显示"], "mode": "still", "controls": ["Release lag adjustment"]},
+      {"name": ["Release w/o Lens", "无镜头时释放快门"], "mode": "both", "controls": ["Release without lens"]},
+      {"name": ["Release w/o Card", "无存储卡时释放快门"], "mode": "still", "controls": ["Release without card"]},
+      {"name": ["Anti-flicker Set.", "防闪烁设置"], "mode": "both", "controls": ["Anti-flicker shooting"]},
+    ] },
+    { name: ["Audio Recording", "录音"], items: [
+      {"name": ["Audio Recording", "录音"], "mode": "movie"},
+      {"name": ["Audio Rec Level", "录音音量"], "mode": "movie"},
+      {"name": ["Audio Out Timing", "音频输出时刻"], "mode": "movie"},
+      {"name": ["Audio NR Settings", "减少音频噪声设置"], "mode": "movie", "controls": ["Wind noise reduction"]},
+      {"name": ["Shoe Audio Set.", "MI热靴音频设置"], "mode": "movie"},
+    ] },
+    { name: ["TC/UB", "TC/UB"], items: [
+      {"name": ["Time Code Preset", "Time Code Preset"], "mode": "movie"},
+      {"name": ["User Bit Preset", "User Bit Preset"], "mode": "movie"},
+      {"name": ["Time Code Format", "Time Code Format"], "mode": "movie"},
+      {"name": ["Time Code Run", "Time Code Run"], "mode": "movie"},
+      {"name": ["Time Code Make", "Time Code Make"], "mode": "movie"},
+      {"name": ["User Bit Time Rec", "User Bit Time Rec"], "mode": "movie"},
+    ] },
+    { name: ["Image Stabilization", "影像稳定"], items: [
+      {"name": ["SteadyShot", "SteadyShot"], "mode": "still", "controls": ["Still-photo SteadyShot"]},
+      {"name": ["SteadyShot", "SteadyShot"], "mode": "movie"},
+      {"name": ["SteadyShot Adjust.", "SteadyShot调整"], "mode": "both", "controls": ["SteadyShot adjustment"]},
+      {"name": ["Focal Length", "焦距"], "mode": "both", "controls": ["Manual SteadyShot focal length"]},
+      {"name": ["Framing Stabilizer", "取景稳定功能"], "mode": "movie"},
+    ] },
+    { name: ["Zoom", "变焦"], items: [
+      {"name": ["Zoom", "变焦"], "mode": "both"},
+      {"name": ["Zoom Range", "变焦范围"], "mode": "both"},
+      {"name": ["Custom Key Z. Speed", "自定义键变焦速度"], "mode": "both"},
+      {"name": ["Remote Zoom Speed", "遥控变焦速度"], "mode": "both", "controls": ["Remote zoom speed type"]},
+    ] },
+    { name: ["Shooting Display", "拍摄显示"], items: [
+      {"name": ["Grid Line Display", "网格线显示"], "mode": "both", "controls": ["Grid line display"]},
+      {"name": ["Grid Line Type", "网格线类型"], "mode": "both"},
+      {"name": ["Live View Display Set.", "实时取景显示设置"], "mode": "still", "controls": ["Live view setting effect"]},
+      {"name": ["Emphasized REC Display", "录制时强调显示"], "mode": "movie"},
+      {"name": ["Bright Monitoring", "亮屏显示"], "mode": "still"},
+    ] },
+    { name: ["Marker Display", "标记显示"], items: [
+      {"name": ["Aspect Marker", "纵横标记"], "mode": "still"},
+      {"name": ["Aspect Marker Type", "纵横标记类型"], "mode": "still"},
+      {"name": ["Aspect Marker Level", "纵横标记透明度"], "mode": "still"},
+      {"name": ["Marker Display", "标记显示"], "mode": "movie"},
+      {"name": ["Center Marker", "中央标记"], "mode": "movie"},
+      {"name": ["Aspect Marker", "纵横标记"], "mode": "movie"},
+      {"name": ["Safety Zone", "安全框"], "mode": "movie"},
+      {"name": ["Guideframe", "引导框"], "mode": "movie"},
+    ] },
+    { name: ["Shooting Option", "拍摄选项"], items: [
+      {"name": ["Self-timer", "自拍定时"], "mode": "movie", "controls": ["Movie self-timer delay", "Movie self-timer repetition"]},
+      {"name": ["Auto Framing Settings", "自动取景设置"], "mode": "movie", "controls": ["Auto framing crop level", "Auto framing movie recording / streaming", "Framing operation mode", "Framing tracking speed"]},
+      {"name": ["AutoCreateStillImage", "自动创建静态影像"], "mode": "movie"},
+      {"name": ["after still img crt", "创建静态影像后"], "mode": "movie"},
+      {"name": ["Selection/Memo Shot", "拍摄时选择/备忘录"], "mode": "still", "controls": ["First frame of group rating"]},
+    ] },
+  ] },
+  { id: "exposure", name: ["Exposure/Color", "曝光/颜色"], groups: [
+    { name: ["Exposure", "曝光"], items: [
+      {"name": ["BULB Timer Settings", "BULB定时器设置"], "mode": "still", "controls": ["Bulb timer", "Bulb timer duration"]},
+      {"name": ["Auto Slow Shutter", "自动低速快门"], "mode": "movie"},
+      {"name": ["ISO", "ISO"], "mode": "both", "controls": ["ISO sensitivity", "Auto ISO lower limit", "Auto ISO upper limit"]},
+      {"name": ["ISO Range Limit", "ISO范围限制"], "mode": "both"},
+      {"name": ["ISO AUTO Min. SS", "ISO AUTO最小速度"], "mode": "still", "controls": ["ISO AUTO minimum shutter speed", "ISO AUTO minimum shutter speed preset"]},
+      {"name": ["Dual Gain Shooting", "双增益拍摄"], "mode": "movie"},
+      {"name": ["Auto/Manual Swt. Set.", "自动/手动切设"], "mode": "movie"},
+    ] },
+    { name: ["Exposure Comp.", "曝光补偿"], items: [
+      {"name": ["Exposure Comp.", "曝光补偿"], "mode": "both", "controls": ["Exposure compensation"]},
+      {"name": ["Exposure step", "曝光步级"], "mode": "both"},
+      {"name": ["Exposure Std. Adjust", "曝光标准调整"], "mode": "both"},
+    ] },
+    { name: ["Metering", "测光"], items: [
+      {"name": ["Metering Mode", "测光模式"], "mode": "both", "controls": ["Metering mode"]},
+      {"name": ["Face Priority in Multi Metering", "多重测光人脸优先"], "mode": "both", "controls": ["Face priority in multi metering"]},
+      {"name": ["Spot Metering Point", "点测光点"], "mode": "both"},
+      {"name": ["AEL w/ Shutter", "快门AEL"], "mode": "still"},
+    ] },
+    { name: ["Flash", "闪光灯"], items: [
+      {"name": ["Flash Mode", "闪光模式"], "mode": "still", "controls": ["Flash mode"]},
+      {"name": ["Flash Comp.", "闪光补偿"], "mode": "still", "controls": ["Flash compensation"]},
+      {"name": ["Exp.comp.set", "曝光补偿设置"], "mode": "still"},
+      {"name": ["Wireless Flash", "无线闪光灯"], "mode": "still"},
+      {"name": ["Red Eye Reduction", "减轻红眼闪光"], "mode": "still"},
+      {"name": ["External Flash Set.", "外置闪光灯设置"], "mode": "still", "camera": true},
+      {"name": ["Reg. Flash Shooting Set", "注册闪光灯拍摄设置"], "mode": "still"},
+    ] },
+    { name: ["White Balance", "白平衡模式"], items: [
+      {"name": ["White Balance", "白平衡模式"], "mode": "both", "controls": ["Preset white balance", "White balance color temperature (stored)", "Auto white balance fine adjustment · amber/blue", "Auto white balance fine adjustment · green/magenta"]},
+      {"name": ["Priority Set in AWB", "AWB优先级设置"], "mode": "both", "controls": ["Priority in auto white balance"]},
+      {"name": ["Shutter AWB Lock", "快门AWB锁定"], "mode": "still"},
+      {"name": ["Shockless WB", "减震WB"], "mode": "movie"},
+      {"name": ["WB Capt. Frame Size", "WB拍摄帧尺寸"], "mode": "both", "controls": ["Custom white balance capture area size"]},
+    ] },
+    { name: ["Color/Tone", "颜色/色调"], items: [
+      {"name": ["D-Range Optimizer", "动态范围优化"], "mode": "both", "controls": ["D-Range Optimizer"]},
+      {"name": ["Creative Look", "创意外观"], "mode": "both", "controls": ["Creative Look", "@looks"]},
+      {"name": ["Picture Profile", "图片配置文件"], "mode": "both", "controls": ["Picture profile", "@picture"]},
+      {"name": ["Select LUT", "选择LUT"], "mode": "movie"},
+      {"name": ["Manage User LUTs", "管理用户LUT"], "mode": "movie"},
+      {"name": ["Soft Skin Effect", "美肤效果"], "mode": "both", "controls": ["Soft skin effect", "Stored soft skin strength"]},
+    ] },
+    { name: ["Zebra Display", "斑马线显示"], items: [
+      {"name": ["Zebra Display", "斑马线显示"], "mode": "both"},
+      {"name": ["Zebra Level", "斑马线水平"], "mode": "both"},
+    ] },
+  ] },
+  { id: "focus", name: ["Focus", "对焦"], groups: [
+    { name: ["AF/MF", "AF/MF"], items: [
+      {"name": ["Focus Mode", "对焦模式"], "mode": "both", "controls": ["Focus mode"]},
+      {"name": ["Priority Set in AF-S", "AF-S优先级设置"], "mode": "still", "controls": ["Priority in AF-S"]},
+      {"name": ["Priority Set in AF-C", "AF-C优先级设置"], "mode": "still", "controls": ["Priority in AF-C"]},
+      {"name": ["AF Lvl for Crossing", "交叉AF等级"], "mode": "still", "controls": ["AF level for crossing"]},
+      {"name": ["AF Trk for Spd Chng", "速度变化AF跟踪"], "mode": "still", "controls": ["AF tracking for speed changes"]},
+      {"name": ["AF Illuminator", "AF辅助照明"], "mode": "still", "controls": ["AF illuminator"]},
+      {"name": ["Aperture Drive in AF", "AF光圈驱动"], "mode": "still", "controls": ["Aperture drive in AF"]},
+      {"name": ["Preset Focus/Zoom", "预设对焦/变焦"], "mode": "both"},
+      {"name": ["AF w/ Shutter", "半按快门AF"], "mode": "still", "controls": ["AF with shutter"]},
+      {"name": ["Full Time DMF", "全部时间DMF"], "mode": "still", "controls": ["Full-time DMF"]},
+      {"name": ["AF Transition Speed", "AF过渡速度"], "mode": "movie"},
+      {"name": ["AF Subj. Shift Sensitivity", "AF摄体转移敏度"], "mode": "movie"},
+      {"name": ["AF Assist", "AF帮助"], "mode": "movie"},
+    ] },
+    { name: ["Focus Area", "对焦区域"], items: [
+      {"name": ["Focus Area", "对焦区域"], "mode": "both", "controls": ["Focus area"]},
+      {"name": ["Focus Area Limit", "对焦区域限制"], "mode": "both"},
+      {"name": ["Switch V/H AF Area", "换垂直和水平AF区"], "mode": "still"},
+      {"name": ["Focus Area Color", "对焦边框颜色"], "mode": "both"},
+      {"name": ["AF Area Registration", "AF区域注册功能"], "mode": "still", "camera": true},
+      {"name": ["Del. Regist. AF Area", "删除注册的AF区域"], "mode": "still", "camera": true},
+      {"name": ["AF Area Auto Clear", "AF区域自动清除"], "mode": "still"},
+      {"name": ["Area Disp. dur Tracking", "跟踪时的区域显示"], "mode": "still"},
+      {"name": ["AF-C Area Display", "AF-C区域显示"], "mode": "still"},
+      {"name": ["Phase Detect. Area", "相位检测区域"], "mode": "still"},
+      {"name": ["Circ. of Focus Point", "对焦点的循环"], "mode": "both"},
+      {"name": ["AF Frame Move Amt", "AF边框移动距离"], "mode": "both"},
+    ] },
+    { name: ["Subject Recognition", "被摄体识别"], items: [
+      {"name": ["Subject Recog in AF", "AF中的被摄体识别"], "mode": "both", "controls": ["Subject recognition in AF"]},
+      {"name": ["Recognition Target", "识别目标"], "mode": "both", "controls": ["Recognition target", "Airplane recognition sensitivity", "Airplane tracking persistence", "Airplane tracking shift range", "Animal recognition parts", "Animal recognition sensitivity", "Animal tracking persistence", "Animal tracking shift range", "Animal/bird recognition parts", "Animal/bird recognition priority", "Bird recognition parts", "Bird recognition sensitivity", "Bird tracking persistence", "Bird tracking shift range", "Car/train recognition sensitivity", "Car/train tracking persistence", "Car/train tracking shift range", "Human tracking shift range", "Insect recognition sensitivity", "Insect tracking persistence", "Insect tracking shift range"]},
+      {"name": ["Recog Trgt Select Set", "切换识别目标设置"], "mode": "both", "controls": ["Automatic recognition targets"]},
+      {"name": ["Right/Left Eye Select", "右眼/左眼选择"], "mode": "both", "controls": ["Right/left eye select"]},
+      {"name": ["Sbj Recog Frm Disp.", "被摄体检测框显示"], "mode": "still", "controls": ["Subject recognition frame display"]},
+      {"name": ["Sbj Recog Frm Disp.", "被摄体检测框显示"], "mode": "movie"},
+      {"name": ["Face Memory", "人脸登记"], "mode": "both", "camera": true},
+      {"name": ["Regist. Face Priority", "登记的人脸优先"], "mode": "both", "controls": ["Registered face priority"]},
+    ] },
+    { name: ["Focus Assistant", "对焦辅助"], items: [
+      {"name": ["Focus Map", "焦点图"], "mode": "movie"},
+      {"name": ["Auto Magnifier in MF", "MF中自动放大对焦"], "mode": "still"},
+      {"name": ["Focus Magnifier", "对焦放大"], "mode": "both", "camera": true},
+      {"name": ["Focus Magnif. Time", "对焦放大时间"], "mode": "both", "controls": ["Focus magnification time"]},
+      {"name": ["Initial Focus Mag.", "初始对焦放大倍率"], "mode": "still", "controls": ["Initial focus magnification"]},
+      {"name": ["AF in Focus Mag.", "放大对焦中AF"], "mode": "still", "controls": ["AF in focus magnification"]},
+      {"name": ["Initial Focus Mag.", "初始放大对焦"], "mode": "movie"},
+    ] },
+    { name: ["Peaking Display", "峰值显示"], items: [
+      {"name": ["Peaking Display", "峰值显示"], "mode": "both"},
+      {"name": ["Peaking Level", "峰值水平"], "mode": "both"},
+      {"name": ["Peaking Color", "峰值色彩"], "mode": "both"},
+    ] },
+  ] },
+  { id: "play", name: ["Playback", "播放"], groups: [
+    { name: ["Playback Target", "播放目标"], items: [
+      {"name": ["Play Set of Multi. Media", "多个媒体卡播放设置"], "mode": "both"},
+      {"name": ["Disp Set of Multi Media", "多个媒体显示设置"], "mode": "both"},
+      {"name": ["Playback Filter Condition", "播放筛选条件"], "mode": "both"},
+      {"name": ["Image Order", "影像顺序"], "mode": "both"},
+    ] },
+    { name: ["Magnification", "放大倍率"], items: [
+      {"name": ["Enlarge Image", "放大"], "mode": "both", "camera": true},
+      {"name": ["Enlarge Initial Mag.", "放大初始放大倍率"], "mode": "both"},
+      {"name": ["Enlarge Initial Position", "放大初始位置"], "mode": "both"},
+    ] },
+    { name: ["Selection/Memo", "选择/备忘录"], items: [
+      {"name": ["Protect", "保护"], "mode": "both", "camera": true},
+      {"name": ["Rating", "分级"], "mode": "both", "camera": true},
+      {"name": ["Rating Set(Custom Key)", "分级设置(自定义键)"], "mode": "both"},
+      {"name": ["Clip Flag", "片段旗标"], "mode": "both", "camera": true},
+    ] },
+    { name: ["Delete", "删除"], items: [
+      {"name": ["Delete", "删除"], "mode": "both", "camera": true},
+      {"name": ["Delete pressing twice", "按两次删除"], "mode": "both"},
+      {"name": ["Delete confirm.", "删除确认画面"], "mode": "both"},
+      {"name": ["Delete Slot1/2", "删除插槽1/2"], "mode": "both", "camera": true},
+      {"name": ["Initial Pos. When Exec", "执行时的初始位置"], "mode": "both"},
+    ] },
+    { name: ["Edit", "编辑"], items: [
+      {"name": ["Crop", "裁切"], "mode": "both", "camera": true},
+      {"name": ["Rotate", "旋转"], "mode": "both", "camera": true},
+      {"name": ["Copy", "复制"], "mode": "both", "camera": true},
+      {"name": ["Photo Capture", "照片捕获"], "mode": "both", "camera": true},
+      {"name": ["Create Still Image", "创建静态影像"], "mode": "both", "camera": true},
+      {"name": ["after still img crt", "创建静态影像后"], "mode": "both"},
+      {"name": ["JPEG/HEIF Switch", "JPEG/HEIF切换"], "mode": "both"},
+    ] },
+    { name: ["Viewing", "观看"], items: [
+      {"name": ["Cont. Play for Interval", "间隔连续播放"], "mode": "both", "camera": true},
+      {"name": ["Play Speed for Interval", "间隔播放速度"], "mode": "both"},
+      {"name": ["Slide Show", "幻灯片播放"], "mode": "both", "camera": true},
+    ] },
+    { name: ["Playback Option", "播放选项"], items: [
+      {"name": ["Image Index", "影像索引"], "mode": "both"},
+      {"name": ["Display as Group", "以组显示"], "mode": "both"},
+      {"name": ["Display Rotation", "显示旋转"], "mode": "both"},
+      {"name": ["Focus Frame Display", "对焦边框显示"], "mode": "both"},
+      {"name": ["Aspect Marker Disp.", "纵横标记显示"], "mode": "both"},
+      {"name": ["Disp Specified Time Img.", "显示指定时日的影像"], "mode": "both"},
+      {"name": ["Image Jump Setting", "影像跳转设置"], "mode": "both"},
+    ] },
+  ] },
+  { id: "network", name: ["Network", "网络"], groups: [
+    { name: ["Cnct./Remote Sht.", "连接/遥控拍摄"], items: [
+      {"name": ["Smartphone Connection", "智能手机连接"], "mode": "both", "camera": true},
+      {"name": ["Remote Shoot Function", "遥控拍摄功能"], "mode": "both", "camera": true},
+      {"name": ["Select on Cam & Send", "拍摄装置上选并发"], "mode": "both", "camera": true},
+      {"name": ["Reset Transfer Status", "重置传输状态"], "mode": "both", "camera": true},
+      {"name": ["Cnct. while Power OFF", "关机时连接"], "mode": "both"},
+      {"name": ["Remote Shoot Setting", "遥控拍摄设置"], "mode": "both"},
+    ] },
+    { name: ["FTP Transfer", "FTP传输"], items: [
+      {"name": ["FTP Transfer Func.", "FTP传输功能"], "mode": "both", "camera": true},
+    ] },
+    { name: ["Streaming", "流式传输"], items: [
+      {"name": ["Network Streaming", "网络流式传输"], "mode": "both", "camera": true},
+      {"name": ["USB Streaming", "USB流式传输"], "mode": "both"},
+    ] },
+    { name: ["Creators' Cloud", "Creators' Cloud"], items: [
+      {"name": ["Cloud Connection", "云连接"], "mode": "both", "camera": true},
+      {"name": ["Cloud Information", "云信息"], "mode": "both"},
+    ] },
+    { name: ["Wi-Fi", "Wi-Fi"], items: [
+      {"name": ["Wi-Fi Connect", "Wi-Fi连接"], "mode": "both"},
+      {"name": ["WPS Push", "WPS按压"], "mode": "both", "camera": true},
+      {"name": ["Access Point Set.", "访问点手动设置"], "mode": "both", "camera": true},
+      {"name": ["Wi-Fi Frequency Band", "Wi-Fi频带"], "mode": "both", "camera": true},
+      {"name": ["Display Wi-Fi Info.", "显示Wi-Fi信息"], "mode": "both"},
+      {"name": ["SSID/PW Reset", "SSID/密码复位"], "mode": "both"},
+    ] },
+    { name: ["Bluetooth", "Bluetooth"], items: [
+      {"name": ["Bluetooth Function", "Bluetooth功能"], "mode": "both"},
+      {"name": ["Pairing", "配对"], "mode": "both"},
+      {"name": ["Manage Paired Device", "配对设备的管理"], "mode": "both", "camera": true},
+      {"name": ["Bluetooth Rmt Ctrl", "Bluetooth遥控"], "mode": "both"},
+      {"name": ["Disp Device Address", "显示本机地址"], "mode": "both"},
+    ] },
+    { name: ["Wired LAN", "有线LAN"], items: [
+      {"name": ["IP Address Setting", "IP地址设置"], "mode": "both", "camera": true},
+      {"name": ["Display Wired LAN Info.", "显示有线LAN信息"], "mode": "both"},
+    ] },
+    { name: ["USB LAN/Tethering", "USB LAN/共享"], items: [
+      {"name": ["USB LAN Connection", "USB LAN连接"], "mode": "both", "camera": true},
+      {"name": ["USB LAN Disconnection", "USB LAN断开连接"], "mode": "both", "camera": true},
+      {"name": ["Tethering Connection", "网络共享连接"], "mode": "both", "camera": true},
+      {"name": ["Tethering Disconnection", "网络共享断开连接"], "mode": "both", "camera": true},
+      {"name": ["USB LAN/Teth Cnct", "USB LAN/网络连接"], "mode": "both"},
+    ] },
+    { name: ["Network Option", "网络选项"], items: [
+      {"name": ["Airplane Mode", "飞行模式"], "mode": "both"},
+      {"name": ["Edit Device Name", "编辑装置名称"], "mode": "both", "camera": true},
+      {"name": ["Import Root Certificate", "导入根证书"], "mode": "both", "camera": true},
+      {"name": ["Access Authen. Settings", "访问身份验证设置"], "mode": "both", "camera": true},
+      {"name": ["Access Authen. Info", "访问身份验证信息"], "mode": "both"},
+      {"name": ["Wi-Fi Direct Settings", "Wi-Fi Direct设置"], "mode": "both"},
+      {"name": ["Reset Network Set.", "复位网络设置"], "mode": "both"},
+    ] },
+  ] },
+  { id: "setup", name: ["Setup", "设置"], groups: [
+    { name: ["Area/Date", "区域/日期"], items: [
+      {"name": ["Language", "语言"], "mode": "both", "camera": true},
+      {"name": ["Area/Date/Time Setting", "区域/日期/时间设置"], "mode": "both", "camera": true},
+      {"name": ["NTSC/PAL Selector", "NTSC/PAL选择器"], "mode": "both"},
+    ] },
+    { name: ["Reset/Save Settings", "重置/保存设置"], items: [
+      {"name": ["Setting Reset", "出厂重置"], "mode": "both", "camera": true},
+      {"name": ["Save/Load Settings", "保存/加载设置"], "mode": "both", "camera": true},
+    ] },
+    { name: ["Operation Customize", "操作自定义"], items: [
+      {"name": ["Custom Key/Dial Set. · Still", "自定义键/转盘设置 · 静止影像"], "mode": "both"},
+      {"name": ["Custom Key/Dial Set. · Movie", "自定义键/转盘设置 · 动态影像"], "mode": "both"},
+      {"name": ["Custom Key Setting", "自定义键设置"], "mode": "both"},
+      {"name": ["Fn Menu Settings", "Fn菜单设置"], "mode": "both"},
+      {"name": ["Fn Menu Settings", "Fn菜单设置"], "mode": "both"},
+      {"name": ["DISP (Screen Display)", "DISP(画面显示)"], "mode": "both"},
+      {"name": ["DISP (Screen Display)", "DISP(画面显示)"], "mode": "both"},
+      {"name": ["Different Set for Still/Mv", "静态/动态不同设置"], "mode": "both"},
+      {"name": ["REC w/ Shutter", "用快门按钮REC"], "mode": "both"},
+      {"name": ["with Shutter Button", "用快门按钮"], "mode": "both"},
+      {"name": ["Zoom Ring Rotate", "变焦环旋转"], "mode": "both"},
+    ] },
+    { name: ["Dial Customize", "转盘自定义"], items: [
+      {"name": ["Custom Key/Dial Set.", "自定键/转盘设置"], "mode": "both"},
+      {"name": ["Custom Key/Dial Set.", "自定键/转盘设置"], "mode": "both"},
+      {"name": ["My Dial Settings", "我的转盘设置"], "mode": "both"},
+      {"name": ["Av/Tv Rotate", "Av/Tv旋转"], "mode": "both"},
+      {"name": ["Function Ring(Lens)", "功能环(镜头)"], "mode": "both"},
+      {"name": ["Lock Operation Parts", "锁定操作的部件"], "mode": "both"},
+    ] },
+    { name: ["Touch Operation", "触摸操作"], items: [
+      {"name": ["Touch Operation", "触摸操作"], "mode": "both", "controls": ["Touch operation"]},
+      {"name": ["Touch Panel/Pad", "触摸屏/触摸板"], "mode": "both"},
+      {"name": ["Touch Panel Settings", "触摸面板设置"], "mode": "both", "controls": ["Touch function while shooting"]},
+      {"name": ["Touch Pad Settings", "触摸板设置"], "mode": "both"},
+      {"name": ["Touch Sensitivity", "触摸灵敏度"], "mode": "both"},
+    ] },
+    { name: ["Accessibility", "可访问性"], items: [
+      {"name": ["Screen Reader", "屏幕阅读器"], "mode": "both"},
+      {"name": ["Enlarge Screen", "放大画面"], "mode": "both"},
+      {"name": ["Mode Dial Control Set", "模式转盘控制设置"], "mode": "both"},
+    ] },
+    { name: ["Finder/Monitor", "取景器/显示屏"], items: [
+      {"name": ["Select Finder/Monitor", "选择取景器/显示屏"], "mode": "both", "controls": ["Finder/monitor selection"]},
+      {"name": ["Monitor Brightness", "显示屏亮度"], "mode": "both", "controls": ["Monitor brightness mode", "Manual monitor brightness"]},
+      {"name": ["Viewfinder Bright.", "取景器亮度"], "mode": "both"},
+      {"name": ["Finder Color Temp.", "取景器色温"], "mode": "both"},
+      {"name": ["VF HDR Display", "取景器HDR显示"], "mode": "both"},
+      {"name": ["Viewfinder Magnifi.", "取景器放大倍率"], "mode": "both"},
+      {"name": ["Monitor Disp Quality", "显示屏显示质量"], "mode": "both"},
+      {"name": ["VF Display Quality", "取景器显示质量"], "mode": "both"},
+      {"name": ["Finder Frame Rate", "取景器帧速率"], "mode": "both"},
+      {"name": ["Monitor Flip Direction", "显示屏翻转方向"], "mode": "both"},
+      {"name": ["Vertical Display", "竖屏显示"], "mode": "both"},
+    ] },
+    { name: ["Display Option", "显示选项"], items: [
+      {"name": ["TC/UB Disp. Setting", "TC/UB显示设置"], "mode": "both", "controls": ["Time code / user bit display"]},
+      {"name": ["Gamma Display Assist", "Gamma显示辅助"], "mode": "both", "controls": ["Gamma display assist"]},
+      {"name": ["Gamma Disp. Assist Typ.", "Gamma显示辅助类型"], "mode": "both", "controls": ["Gamma display assist type"]},
+      {"name": ["Display LUT", "显示LUT"], "mode": "both", "controls": ["Display LUT"]},
+      {"name": ["Shoot. Timing Display", "拍摄时间显示"], "mode": "both"},
+      {"name": ["Remain Shoot Display", "剩余拍摄显示"], "mode": "both"},
+      {"name": ["Auto Review", "自动检视"], "mode": "both", "controls": ["Auto review"]},
+      {"name": ["Shoot Mode Sel. Screen", "照相模式选择屏幕"], "mode": "both"},
+    ] },
+    { name: ["Power Setting Option", "电源设置选项"], items: [
+      {"name": ["Battery Information", "电池信息"], "mode": "both", "camera": true},
+      {"name": ["Monitor Low Bright", "显示屏低亮度"], "mode": "both"},
+      {"name": ["Viewfinder Low Bright", "取景器低亮度"], "mode": "both"},
+      {"name": ["Monitor Off", "关显示屏"], "mode": "both"},
+      {"name": ["Power Save", "自动关机"], "mode": "both"},
+      {"name": ["Power Save by Monitor", "通过显示屏节电"], "mode": "both"},
+      {"name": ["Auto Power OFF Temp.", "自动关机温度"], "mode": "both"},
+    ] },
+    { name: ["Sound Option", "声音选项"], items: [
+      {"name": ["Playback/Monitor. Vol.", "播放/监测音量"], "mode": "both"},
+      {"name": ["4ch Audio Monitoring", "4ch音频监测"], "mode": "both"},
+      {"name": ["Audio Signal(Shooting)", "音频信号(拍摄)"], "mode": "both", "controls": ["Audio signals"]},
+      {"name": ["Audio Signal(Start/End)", "音频信号(开始/结束)"], "mode": "both", "controls": ["Recording start/end signal"]},
+      {"name": ["Audio Signal Volume", "音频信号音量"], "mode": "both", "controls": ["Audio signal volume"]},
+    ] },
+    { name: ["USB", "USB"], items: [
+      {"name": ["USB Cnct Mode (PORT1)", "USB连接模式(PORT1)"], "mode": "both"},
+      {"name": ["USB Cnct Mode (PORT2)", "USB连接模式(PORT2)"], "mode": "both"},
+      {"name": ["USB LUN Setting", "USB LUN设定"], "mode": "both"},
+      {"name": ["USB Power Supply", "USB电源供给"], "mode": "both"},
+    ] },
+    { name: ["External Output", "外部输出"], items: [
+      {"name": ["HDMI Resolution", "HDMI分辨率"], "mode": "both"},
+      {"name": ["HDMI Output Settings", "HDMI输出设置"], "mode": "both"},
+      {"name": ["HDMI Info. Display", "HDMI信息显示"], "mode": "both"},
+      {"name": ["CTRL FOR HDMI", "HDMI控制"], "mode": "both"},
+    ] },
+    { name: ["Setup Option", "设置选项"], items: [
+      {"name": ["Illumination Settings", "照明设置"], "mode": "both"},
+      {"name": ["REC Lamp", "拍摄灯"], "mode": "both"},
+      {"name": ["Video Light Mode", "视频灯模式"], "mode": "both"},
+      {"name": ["Anti-dust Function", "防尘功能"], "mode": "both", "camera": true},
+      {"name": ["Auto Pixel Mapping", "自动像素映射"], "mode": "both"},
+      {"name": ["Pixel Mapping", "像素映射"], "mode": "both", "camera": true},
+      {"name": ["Version", "版本"], "mode": "both", "camera": true},
+      {"name": ["Display Serial Number", "显示序列号"], "mode": "both", "camera": true},
+      {"name": ["Privacy Notice", "隐私声明"], "mode": "both", "camera": true},
+      {"name": ["Certification Logo", "认证标识"], "mode": "both", "camera": true},
+    ] },
+  ] },
+  { id: "star", name: ["My Menu", "我的菜单"], groups: [
+    { name: ["My Menu Setting", "我的菜单设置"], items: [
+      {"name": ["Add Item", "添加项目"], "mode": "both"},
+      {"name": ["Sort Item", "排序项目"], "mode": "both"},
+      {"name": ["Delete Item", "删除项目"], "mode": "both"},
+      {"name": ["Delete Page", "删除页面"], "mode": "both"},
+      {"name": ["Delete All", "全部删除"], "mode": "both"},
+      {"name": ["Display From My Menu", "从我的菜单显示"], "mode": "both"},
+    ] },
+  ] },
+];
+</script>
+<script>
+/* The offline LCD follows the α7R VI tab → group → item → value navigation. */
+window.mountSonyScreen = function (host, api) {
+  "use strict";
+  const { esc } = api;
+  const $ = (id) => document.getElementById(id);
+  const catalog = window.sonyMenuCatalog;
+  const order = ["star", "home", "shoot", "exposure", "focus", "play", "network", "setup"];
+  const colors = {
+    star: "#71858b",
+    home: "#66949c",
+    shoot: "#ce244d",
+    exposure: "#bc3273",
+    focus: "#8559af",
+    play: "#386ca2",
+    network: "#627a45",
+    setup: "#987341"
+  };
+  const icons = {
+    star: '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>',
+    home: '<path d="m2 11 10-8 10 8M5 10v11h5v-7h4v7h5V10"/>',
+    shoot: '<path d="M2 7h5l2-3h6l2 3h5v14H2z"/><circle cx="12" cy="13" r="4"/>',
+    exposure: '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M4 20 20 4M6 8h6M9 5v6M13 16h5"/>',
+    focus: '<path d="M2 8V3h5m10 0h5v5M2 16v5h5m10 0h5v-5"/><circle cx="12" cy="12" r="4"/>',
+    play: '<rect x="2" y="5" width="20" height="14" rx="1"/><path d="m10 8 6 4-6 4z"/>',
+    network:
+      '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 7h14M5 17h14"/>',
+    setup: '<path d="M3 7h18v13H3zM8 7V4h8v3M3 12h18m-11 0v2h4v-2"/>'
+  };
+  const words = {
+    Auto: "自动",
+    On: "开",
+    Off: "关",
+    Manual: "手动",
+    Standard: "标准",
+    High: "高",
+    Mid: "中",
+    Low: "低",
+    Single: "单张拍摄",
+    Daylight: "日光",
+    Shade: "阴影",
+    Cloudy: "阴天",
+    Wide: "广域",
+    Center: "中央",
+    Zone: "区",
+    Multi: "多重",
+    Electronic: "电子快门",
+    Mechanical: "机械快门",
+    Human: "人",
+    Animal: "动物",
+    Bird: "鸟",
+    Insect: "昆虫",
+    Airplane: "飞机",
+    Contrast: "对比度",
+    Highlights: "高光",
+    Shadows: "阴影",
+    Fade: "褪色",
+    Saturation: "饱和度",
+    Sharpness: "锐度",
+    "Sharpness range": "锐度范围",
+    Clarity: "清晰度",
+    Normal: "标准",
+    Enable: "允许",
+    Disable: "禁止",
+    Large: "大",
+    Medium: "中",
+    Small: "小",
+    "No limit": "无限制",
+    Fine: "精细",
+    "Extra fine": "超精细",
+    "Lossless compressed": "无损压缩",
+    "Compressed (HQ)": "压缩（HQ）",
+    "Continuous Hi+": "高速连拍 Hi+",
+    "Continuous Hi": "高速连拍 Hi",
+    "Continuous Mid": "中速连拍 Mid",
+    "Continuous Lo": "低速连拍 Lo",
+    "Self-timer (single)": "自拍定时（单张）",
+    "Self-timer (continuous)": "自拍定时（连拍）",
+    Incandescent: "白炽灯",
+    Flash: "闪光灯",
+    "Underwater Auto": "水中自动",
+    "Auto 2": "自动 2",
+    "Fluorescent: Warm White": "荧光灯：暖白色",
+    "Fluorescent: Cool White": "荧光灯：冷白色",
+    "Fluorescent: Day White": "荧光灯：昼白色",
+    "Fluorescent: Daylight": "荧光灯：日光色",
+    "Fill-flash": "强制闪光",
+    "Rear sync": "后帘同步",
+    "Slow sync": "低速同步",
+    "Entire screen average": "整个屏幕平均",
+    Highlight: "强光",
+    "Spot: Large": "点测光：大",
+    "Spot: Standard": "点测光：标准",
+    "Spot XS": "点：XS",
+    "Balanced emphasis": "平衡强调",
+    Release: "释放优先",
+    "Focus priority": "对焦优先",
+    "Silent priority": "静音优先",
+    "Viewfinder (manual)": "取景器（手动）",
+    "Monitor (manual)": "显示屏（手动）",
+    "Sunny weather": "晴朗天气",
+    "Animal/Bird": "动物/鸟",
+    "Car/train": "汽车/火车",
+    Eye: "眼睛",
+    "Eye/head": "眼睛/头部",
+    "Eye/head/body": "眼睛/头部/身体",
+    "Right eye": "右眼",
+    "Left eye": "左眼",
+    "Bird priority": "鸟优先",
+    "Animal priority": "动物优先",
+    "Not a target": "非识别目标",
+    "Small crop level": "小幅裁切",
+    "Medium crop level": "中幅裁切",
+    "Large crop level": "大幅裁切",
+    Crop: "裁切",
+    "Do not crop": "不裁切",
+    "Auto start": "自动开始",
+    "Start when tracking": "跟踪时开始",
+    "Touch focus": "触碰对焦",
+    "Touch tracking": "触碰跟踪",
+    "Touch AE": "触碰AE",
+    "Touch focus + AE": "触碰对焦 + AE",
+    "Touch tracking + AE": "触碰跟踪 + AE",
+    "Shutter half press": "半按快门",
+    "AF button": "AF按钮",
+    "Shutter half press or AF button": "半按快门或AF按钮",
+    "Shutter only": "仅快门",
+    "Follow individual settings": "遵循各项设置",
+    "On except shutter": "开（快门除外）",
+    "On (fastest)": "开（速度优先）",
+    "On (stability)": "开（稳定优先）",
+    Counter: "计数器",
+    "Time code": "时间码",
+    "User bit": "用户位",
+    Light: "灯光",
+    White: "白色",
+    Ambience: "氛围",
+    Fast: "快",
+    Faster: "较快",
+    Slow: "慢",
+    Slower: "较慢",
+    Shortest: "最短",
+    Fixed: "固定",
+    Variable: "可变",
+    Stable: "稳定",
+    Responsive: "灵敏",
+    "ST (Standard)": "ST（标准）",
+    "PT (Portrait)": "PT（人像）",
+    "NT (Neutral)": "NT（中性）",
+    "VV (Vivid)": "VV（生动）",
+    "VV2 (Vivid 2)": "VV2（生动 2）",
+    "FL (Film)": "FL（胶片）",
+    "FL2 (Film 2)": "FL2（胶片 2）",
+    "FL3 (Film 3)": "FL3（胶片 3）",
+    "IN (Instant)": "IN（即时）",
+    "SH (Soft Highkey)": "SH（柔和高调）",
+    "BW (Black & White)": "BW（黑白）",
+    "SE (Sepia)": "SE（棕褐色）"
+  };
+  const names = {
+    "ISO sensitivity": "ISO",
+    "Auto ISO lower limit": "ISO AUTO 最小值",
+    "Auto ISO upper limit": "ISO AUTO 最大值",
+    "Drive mode": "拍摄模式",
+    "Preset white balance": "白平衡",
+    "Still image file format": "文件格式",
+    "JPEG/HEIF switch": "JPEG/HEIF切换",
+    "Focus mode": "对焦模式",
+    "Focus area": "对焦区域",
+    "Recognition target": "识别目标",
+    "Creative Look": "创意外观",
+    "Picture profile": "图片配置文件",
+    "Monitor brightness mode": "亮度模式",
+    "Manual monitor brightness": "手动亮度",
+    "Lens shading compensation": "阴影补偿",
+    "Chromatic aberration compensation": "色差补偿",
+    "Distortion compensation": "失真补偿",
+    "White balance color temperature (stored)": "色温",
+    "Stored continuous shooting speed": "连拍速度",
+    "Stored single self-timer delay": "自拍定时（单张）",
+    "Stored continuous self-timer": "自拍定时（连拍）",
+    "Still photo filename prefix": "设置文件名",
+    "Recording frame rate": "录制帧率",
+    "Stored proxy quality": "Proxy录制设置",
+    "Proxy file format": "Proxy文件格式",
+    "Bulb timer": "BULB定时器",
+    "Bulb timer duration": "曝光时间",
+    "Subject recognition in AF": "AF时的被摄体识别",
+    "Auto white balance fine adjustment · amber/blue": "白平衡微调 · 琥珀色/蓝色",
+    "Auto white balance fine adjustment · green/magenta": "白平衡微调 · 绿色/洋红色",
+    "JPEG/HEIF quality": "JPEG/HEIF 影像质量",
+    "JPEG/HEIF image size": "JPEG/HEIF 影像尺寸",
+    "Movie file format": "视频文件格式",
+    "Stored frame rate for XAVC S HD": "XAVC S HD 帧率",
+    "Record setting for XAVC S HD at 60p": "XAVC S HD 60p 录制设置",
+    "S&Q capture frame rate": "拍摄帧速率",
+    "S&Q recording frame rate for XAVC S HD": "XAVC S HD 慢和快录制帧率",
+    "S&Q record setting for XAVC S HD at 60p": "XAVC S HD 60p 慢和快录制设置",
+    "Time-lapse shooting interval": "缩时拍摄间隔",
+    "Time-lapse recording frame rate for XAVC S HD": "XAVC S HD 缩时录制帧率",
+    "Time-lapse record setting for XAVC S HD at 24p": "XAVC S HD 24p 缩时录制设置",
+    "ISO AUTO minimum shutter speed": "ISO AUTO 最低快门速度",
+    "ISO AUTO minimum shutter speed preset": "最低快门速度预设",
+    "Interval between shots": "拍摄间隔",
+    "Interval shooting start delay": "拍摄开始时间",
+    "Interval shooting number of shots": "拍摄次数",
+    "Interval shooting AE tracking sensitivity": "AE跟踪灵敏度",
+    "Interval shooting interval priority": "拍摄间隔优先",
+    "Interval shooting shutter type": "间隔拍摄快门类型",
+    "Exposure bracket order": "阶段曝光顺序",
+    "Focus bracket order": "对焦阶段拍摄顺序",
+    "Focus bracket step width": "对焦步幅",
+    "Focus bracket number of shots": "拍摄张数",
+    "Focus bracket shooting interval": "拍摄间隔",
+    "Focus bracket first-frame exposure lock": "锁定首张曝光",
+    "Priority in AF-C": "AF-C优先级设置",
+    "Priority in AF-S": "AF-S优先级设置",
+    "Manual SteadyShot focal length": "手动防抖焦距",
+    "SteadyShot adjustment": "防抖调整",
+    "Silent mode": "静音模式",
+    "Silent mode aperture drive in AF": "静音模式下的AF光圈驱动",
+    "Stored soft skin strength": "美肤效果强度",
+    "Movie self-timer delay": "视频自拍定时时间",
+    "Movie self-timer repetition": "重复自拍定时",
+    "Pre-capture trigger": "预拍摄触发",
+    "Pre-capture recording time": "预拍摄记录时间",
+    "Noise reduction shooting RAW type": "降噪拍摄RAW文件类型",
+    "Noise reduction shooting image count": "降噪拍摄张数",
+    "Auto framing crop level": "裁切程度",
+    "Auto framing movie recording / streaming": "动态影像录制/流式传输",
+    "Framing operation mode": "取景操作模式",
+    "Framing tracking speed": "取景跟踪速度",
+    "Saved exposure": "已保存的曝光",
+    "Saved exposure mode": "已保存的曝光模式",
+    "Movie resolution": "视频分辨率"
+  };
+  for (const category of catalog)
+    for (const group of category.groups)
+      for (const item of group.items) {
+        if (item.controls?.length === 1 && !item.controls[0].startsWith("@"))
+          names[item.controls[0]] ??= item.name[1].split(/[:：]\s*/).at(-1);
+      }
+  let language = "zh",
+    mode = "still",
+    tab = "shoot",
+    group = 0,
+    stack = [],
+    actions = [],
+    menuRows = [],
+    searchRows = [],
+    focusArea = "group",
+    mainPage = 0;
+  const l = (en, zh) => (language === "zh" ? zh : en);
+  const title = (pair) => pair[language === "zh" ? 1 : 0];
+  const unidentified = (val) => /^(Untested combination \(|USB value .*menu label unverified)/.test(val);
+  const value = (val) => {
+    if (unidentified(val)) return l("Unidentified value", "待解读");
+    if (val === "Default marker · S HD used 6M and HS HD used 9M")
+      return l("S HD: 6M / HS HD: 9M", "S HD：6M / HS HD：9M");
+    if (language !== "zh") return val;
+    if (words[val]) return words[val];
+    if (val.includes(", "))
+      return val
+        .split(", ")
+        .map((v) => words[v] || v)
+        .join("、");
+    return val
+      .replace(
+        /^(\d+) (seconds|shots|images\/s|images)$/,
+        (_, n, unit) => n + { seconds: " 秒", shots: " 张", images: " 张", "images/s": " 张/秒" }[unit]
+      )
+      .replace(/^Level (\d+)$/, "级别 $1")
+      .replace(" (Standard)", "（标准）");
+  };
+  const controlName = (name) => {
+    if (language !== "zh") return name;
+    if (names[name]) return names[name];
+    const subject =
+      /^(Airplane|Animal|Animal\/bird|Bird|Car\/train|Human|Insect) (recognition parts|recognition priority|recognition sensitivity|tracking persistence|tracking shift range)$/.exec(
+        name
+      );
+    if (subject)
+      return (
+        (words[subject[1]] || "动物/鸟") +
+        " · " +
+        {
+          "recognition parts": "识别部位",
+          "recognition priority": "识别优先级",
+          "recognition sensitivity": "识别灵敏度",
+          "tracking persistence": "跟踪持续性",
+          "tracking shift range": "跟踪切换范围"
+        }[subject[2]]
+      );
+    if (name.startsWith("Electronic shutter continuous speed · "))
+      return "电子快门连拍速度 · " + name.split(" · ")[1];
+    const mr = /^(Still|Movie) MR(\d+) title$/.exec(name);
+    if (mr) return (mr[1] === "Still" ? "静止影像" : "动态影像") + " MR" + mr[2];
+    const parts = name.split(" · ");
+    if (parts.length === 2 && words[parts[1]]) return parts[0] + " · " + words[parts[1]];
+    return name;
+  };
+  const tr = (name) => esc(value(String(name || "—")));
+  const settingValue = (name, v) =>
+    api.control(name)?.text_limit ||
+    /^(Still|Movie) MR\d+ title$/.test(name) ||
+    name === "Still photo filename prefix"
+      ? v
+      : value(v);
+  const tabs = Object.fromEntries(catalog.map((t) => [t.id, t]));
+  tabs.home = { name: ["Main", "主"], groups: [] };
+  const svg = (id) =>
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">' +
+    icons[id] +
+    "</svg>";
+  function groups(id) {
+    return tabs[id].groups
+      .map((g) => {
+        const items = [];
+        for (const item of g.items.filter(
+          (i) => i.mode === "both" || (mode === "still" ? i.mode === "still" : i.mode === "movie")
+        )) {
+          const en = item.name[0].split(/:\s*/),
+            zh = item.name[1].split(/[:：]\s*/);
+          if (en.length < 2 || zh.length < 2) {
+            items.push(item);
+            continue;
+          }
+          let parent = items.find((x) => x.children && x.name[0] === en[0]);
+          if (!parent) {
+            parent = { name: [en[0], zh[0]], children: [] };
+            items.push(parent);
+          }
+          parent.children.push({ ...item, name: [en.slice(1).join(": "), zh.slice(1).join("：")] });
+        }
+        return { ...g, items };
+      })
+      .filter((g) => g.items.length);
+  }
+  function setting(name, label) {
+    return { name: label || [name, controlName(name)], control: name };
+  }
+  function children(item) {
+    if (item.children) return item.children;
+    if (item.control || item.note) return [];
+    const out = [];
+    for (const id of item.controls || []) {
+      if (id === "@proxyToggle") out.push({ name: ["Proxy Recording", "Proxy录制"] });
+      else if (id === "@preCaptureToggle") out.push({ name: ["Pre-Capture", "预拍摄"] });
+      else if (id === "@memories") {
+        const kind = { still: "Still", movie: "Movie" }[mode];
+        const memories = (api.menu()?.memories || []).filter((m) => kind && m.name.startsWith(kind + " MR"));
+        for (const mr of memories.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }))) {
+          const slot = mr.name.split(" · ")[0];
+          const savedName = api.value(slot + " title") ?? mr.name.split(" · ")[1];
+          const label = slot.split(" ")[1] + (savedName ? " · " + savedName : "");
+          out.push({
+            name: [label, label],
+            children: mr.fields.map(([n, v]) => ({ name: [n, controlName(n)], reading: v })),
+            note: ["No shooting values have been decoded for this memory.", "此记忆位尚无已解读的拍摄参数。"]
+          });
+        }
+      } else if (id === "@titles") {
+        for (const c of api.controls())
+          if (
+            mode !== "sq" &&
+            c.name.startsWith(mode === "still" ? "Still MR" : "Movie MR") &&
+            c.name.endsWith(" title")
+          )
+            out.push(setting(c.name));
+      } else if (id === "@looks") {
+        const style = api.value("Creative Look")?.split(" ")[0];
+        for (const c of api.controls()) if (c.name.startsWith(style + " · ")) out.push(setting(c.name));
+      } else if (id === "@picture") {
+        for (const [, v] of api.menu()?.picture_profiles || [])
+          for (const line of v.split("\n")) {
+            const [n, ...rest] = line.split(" · ");
+            out.push({ name: [n, n], reading: rest.join(" · ") });
+          }
+      } else out.push(setting(id));
+    }
+    return out;
+  }
+  function state(item) {
+    if (item.reading !== undefined) return "read";
+    if (item.control) {
+      const c = api.control(item.control);
+      return !c || unidentified(c.value) ? "gap" : c.choices.length || c.range || c.text_limit ? "edit" : "read";
+    }
+    if (item.children) {
+      const states = item.children.map(state);
+      return states.includes("edit")
+        ? "edit"
+        : states.includes("read")
+          ? "read"
+          : states.includes("gap")
+            ? "gap"
+            : "camera";
+    }
+    if (item.controls?.length) {
+      const entries = children(item);
+      if (!entries.length) return "gap";
+      return entries.some((e) => state(e) === "edit")
+        ? "edit"
+        : entries.some((e) => state(e) === "read")
+          ? "read"
+          : "gap";
+    }
+    return item.camera ? "camera" : "gap";
+  }
+  function display(item) {
+    if (item.reading !== undefined) return item.reading || "—";
+    if (item.control) return api.value(item.control) || "—";
+    const first = item.controls?.find((k) => !k.startsWith("@") && api.control(k));
+    if (first) return api.value(first) || "—";
+    if (item.children || item.controls?.some((k) => k.startsWith("@"))) return "›";
+    return item.camera ? l("Camera only", "机身操作") : l("Unmapped", "待解读");
+  }
+  function actionable(item) {
+    const kids = children(item);
+    return !item.control && kids.length === 1 && kids[0].control ? { ...kids[0], name: item.name } : item;
+  }
+  function openItem(item, returnArea, returnIndex) {
+    const entry = actionable(item);
+    stack.push({ ...entry, returnArea, returnIndex });
+    focusArea = "entry";
+    render(true);
+  }
+  function back() {
+    const previous = stack.at(-1);
+    if (stack.length) {
+      stack.pop();
+      focusArea = stack.length ? "entry" : "item";
+    } else if ($("emu-search").value || $("emu-gaps").checked) {
+      $("emu-search").value = "";
+      $("emu-gaps").checked = false;
+      focusArea = "group";
+    } else focusArea = focusArea === "item" ? "group" : "tab";
+    render(true, previous);
+  }
+  const groupCount = (id) => (id === "home" ? (mode === "still" ? 1 : 2) : groups(id).length);
+  function row(item, i, kind = "item") {
+    const s = state(item);
+    return (
+      '<button type="button" class="sony-row ' +
+      s +
+      '" data-area="' +
+      kind +
+      '" data-index="' +
+      i +
+      '"><span>' +
+      esc(title(item.name)) +
+      "</span><b>" +
+      esc(settingValue(item.control, display(item))) +
+      "</b></button>"
+    );
+  }
+  function list(items, kind = "item") {
+    menuRows = items;
+    return items.map((e, i) => row(e, i, kind)).join("");
+  }
+  function editView(item) {
+    const c = api.control(item.control);
+    const old = api.value(item.control);
+    if (!c || state(item) !== "edit")
+      return (
+        '<div class="sony-notice"><strong>' +
+        tr(old || "—") +
+        "</strong><p>" +
+        (state(item) === "gap"
+          ? l("The stored value has not been identified.", "这项设置在此配置中的数值尚未解读。")
+          : l("Read-only in this profile.", "此配置中的数值仅供查看。")) +
+        "</p></div>"
+      );
+    if (c.text_limit || c.range) {
+      const range = c.range,
+        number = range ? parseInt(old, 10) : null;
+      return (
+        '<form class="sony-input" id="sony-edit-form"><label>' +
+        esc(title(item.name)) +
+        '<input name="value" ' +
+        (range
+          ? 'type="number" step="1" min="' +
+            range.min +
+            '" max="' +
+            range.max +
+            '" value="' +
+            (Number.isFinite(number) ? number : range.min) +
+            '" required'
+          : 'type="text" maxlength="' + c.text_limit + '" value="' + esc(old) + '"') +
+        "></label><small>" +
+        (range
+          ? esc(range.min + " – " + range.max + range.unit)
+          : c.name === "Still photo filename prefix"
+            ? l("3 characters: A–Z, 0–9, _.", "3 个字符，支持大写字母、数字、下划线。")
+            : l("Up to 9 letters, numbers or symbols.", "最多 9 个英文字母、数字或符号。")) +
+        '</small><button type="submit" class="sony-set">' +
+        l("Set", "确定") +
+        "</button></form>"
+      );
+    }
+    actions = c.choices.every((v) => /^(Auto|ISO \d+)$/.test(v))
+      ? [...c.choices].sort((a, b) => Number(a.split(" ")[1] || 0) - Number(b.split(" ")[1] || 0))
+      : c.choices;
+    return (
+      '<div class="sony-list sony-choices">' +
+      actions
+        .map(
+          (v, i) =>
+            '<button type="button" class="sony-row" data-area="choice" data-index="' +
+            i +
+            '" aria-pressed="' +
+            (v === old) +
+            '"><span>' +
+            tr(v) +
+            "</span><b>" +
+            (v === old ? "✓" : "") +
+            "</b></button>"
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  const stillMain = [
+    ["Shutter speed", "快门速度"],
+    ["Aperture", "光圈"],
+    ["Exposure Comp.", "曝光补偿", "Exposure compensation"],
+    ["ISO", "ISO", "ISO sensitivity"],
+    ["Recordable images", "可拍张数"],
+    ["Image quality", "影像质量", "Still image file format"],
+    ["Aspect Ratio", "纵横比", "Still photo aspect ratio"],
+    ["Recording media", "摄像媒体"],
+    ["Shoot Mode", "照相模式"],
+    ["Drive Mode", "拍摄模式", "Drive mode"],
+    ["Flash Mode", "闪光模式", "Flash mode"],
+    ["Flash Comp.", "闪光补偿", "Flash compensation"],
+    ["Wireless Flash", "无线闪光"],
+    ["White Balance", "白平衡", "Preset white balance"],
+    ["Focus Mode", "对焦模式", "Focus mode"],
+    ["Focus Area", "对焦区域", "Focus area"]
+  ];
+  const movieMain = [
+    [
+      ["Rec Frame Rate", "录制帧率", "Recording frame rate"],
+      ["Shutter speed", "快门速度"],
+      ["Aperture", "光圈"],
+      ["ISO", "ISO", "ISO sensitivity"],
+      ["White Balance", "白平衡", "Preset white balance"],
+      ["Picture Profile", "图片配置文件", "Picture profile"],
+      ["File Format", "文件格式", "Movie file format"],
+      ["Record Setting", "录制设置"],
+      ["Gamma Disp. Assist", "伽玛显示辅助", "Gamma display assist"],
+      ["Assist Type", "显示辅助类型", "Gamma display assist type"],
+      ["Audio NR", "减少音频噪声", "Wind noise reduction"],
+      ["Audio Rec Level", "录音音量"]
+    ],
+    [
+      ["Proxy Recording", "Proxy录制"],
+      ["Log Shooting", "Log拍摄"],
+      ["APS-C/S35", "APS-C/S35", "APS-C/Super 35mm"],
+      ["Recording media", "摄像媒体"],
+      ["Recording time", "可录制时间"],
+      ["File Settings", "文件设置"],
+      ["Shoot Mode", "照相模式"],
+      ["Shoe Audio Format", "热靴音频格式"],
+      ["Shoe Audio Ch", "热靴音频声道"],
+      ["32-bit Float", "32位浮点录音"],
+      ["Focus Mode", "对焦模式", "Focus mode"],
+      ["Focus Area", "对焦区域", "Focus area"],
+      ["Subject Recognition", "被摄体识别", "Subject recognition in AF"],
+      ["Recognition Target", "识别目标", "Recognition target"],
+      ["SteadyShot", "防抖"]
+    ]
+  ];
+  function home() {
+    const data = mode === "still" ? stillMain : movieMain[mainPage];
+    menuRows = data.map(([en, zh, key], i) => {
+      if (mode === "sq" && mainPage === 0 && i === 0) key = "S&Q recording frame rate for XAVC S HD";
+      if (
+        !key &&
+        en === "Record Setting" &&
+        api.value("Movie file format") === "XAVC S HD" &&
+        api.value("Recording frame rate") === "60p"
+      )
+        key = "Record setting for XAVC S HD at 60p";
+      return key
+        ? setting(key, [en, zh])
+        : { name: [en, zh], camera: ["Recordable images", "Recording time"].includes(en) };
+    });
+    return (
+      '<div class="sony-main-grid">' +
+      menuRows
+        .map(
+          (item, i) =>
+            '<button type="button" data-area="item" data-index="' +
+            i +
+            '"><small>' +
+            esc(title(item.name)) +
+            "</small><strong>" +
+            tr(item.control ? display(item) : "—") +
+            "</strong></button>"
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+  function search() {
+    const query = $("emu-search").value.trim().toLowerCase(),
+      gaps = $("emu-gaps").checked;
+    searchRows = [];
+    for (const id of order.filter((k) => k !== "home")) {
+      for (const [gi, g] of groups(id).entries()) {
+        const visit = (item, path) => {
+          const nested =
+            item.children ||
+            (gaps && item.controls?.length
+              ? children(item).filter((s) => !s.control || state(s) === "gap")
+              : null);
+          if (nested?.length) {
+            for (const sub of nested) visit(sub, [...path, title(item.name)]);
+            return;
+          }
+          if (gaps && state(item) !== "gap") return;
+          if (
+            query &&
+            ![...item.name, ...g.name, ...(item.controls || []), display(item)].some((v) =>
+              String(v).toLowerCase().includes(query)
+            )
+          )
+            return;
+          searchRows.push({ item, id, gi, path: path.join(" / ") });
+        };
+        for (const item of g.items) visit(item, [title(tabs[id].name), title(g.name)]);
+      }
+    }
+    return (
+      '<div class="sony-results">' +
+      (searchRows
+        .map(
+          (hit, i) =>
+            '<button type="button" class="sony-row" data-area="result" data-index="' +
+            i +
+            '"><span><small>' +
+            esc(hit.path) +
+            "</small>" +
+            esc(title(hit.item.name)) +
+            "</span><b>" +
+            tr(display(hit.item)) +
+            "</b></button>"
+        )
+        .join("") || '<p class="sony-notice">' + l("No matching menu items.", "没有匹配的菜单项目。") + "</p>") +
+      "</div>"
+    );
+  }
+  function focusAt(area, index) {
+    const items = Array.from(host.querySelectorAll('[data-area="' + area + '"]'));
+    const target = items[Math.max(0, Math.min(index, items.length - 1))];
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  }
+  let lastScrollContext = {};
+  function render(focus = false, returnTo = null) {
+    const prev = {};
+    host.querySelectorAll("[data-scroll]").forEach((el) => {
+      prev[el.dataset.scroll] = el.scrollTop;
+    });
+    const all = groups(tab);
+    group = Math.max(0, Math.min(group, all.length - 1));
+    const node = stack.at(-1),
+      lookup = !!($("emu-search").value.trim() || $("emu-gaps").checked);
+    const scrollContext = {
+      groups: mode + "/" + tab,
+      items: mode + "/" + tab + "/" + group,
+      entry: JSON.stringify([mode, tab, group, stack.map((n) => n.name)])
+    };
+    const focused = document.activeElement;
+    const keepFocus = !focus && host.contains(focused) && lastScrollContext.entry === scrollContext.entry;
+    if (keepFocus && focused.matches(".sony-input input")) return;
+    let heading = node ? title(node.name) : lookup ? l("Menu search", "查找菜单") : title(tabs[tab].name);
+    let count =
+      order.slice(0, order.indexOf(tab)).reduce((n, id) => n + groupCount(id), 0) +
+      (tab === "home" ? mainPage : group) +
+      1;
+    const total = order.reduce((n, id) => n + groupCount(id), 0);
+    const rail =
+      '<nav class="sony-rail" aria-label="' +
+      l("Camera menu tabs", "相机菜单选项卡") +
+      '">' +
+      order
+        .map(
+          (id, i) =>
+            '<button type="button" style="--rail:' +
+            colors[id] +
+            '" data-area="tab" data-index="' +
+            i +
+            '" aria-label="' +
+            esc(title(tabs[id].name)) +
+            '" title="' +
+            esc(title(tabs[id].name)) +
+            '" aria-current="' +
+            (id === tab) +
+            '">' +
+            svg(id) +
+            "</button>"
+        )
+        .join("") +
+      "</nav>";
+    let content = "";
+    if (node) {
+      const kids = children(node);
+      content =
+        '<div class="sony-detail">' +
+        (node.control
+          ? editView(node)
+          : kids.length
+            ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
+            : '<div class="sony-notice">' +
+              (node.reading !== undefined
+                ? "<strong>" + tr(node.reading) + "</strong>"
+                : node.note
+                  ? esc(title(node.note))
+                  : node.camera
+                    ? l("This operation is performed on the camera.", "此操作需在机身上执行。")
+                    : l(
+                        "This menu item has no identified value in this profile.",
+                        "这项菜单在此配置中的数值尚未解读。"
+                      )) +
+              "</div>") +
+        "</div>";
+    } else if (lookup) {
+      content = search();
+      heading += " · " + searchRows.length;
+    } else if (tab === "home") {
+      content = home();
+      heading += " " + (mainPage + 1);
+    } else {
+      const g = all[group];
+      content =
+        '<div class="sony-groups" data-scroll="groups">' +
+        all
+          .map(
+            (entry, i) =>
+              '<button type="button" data-area="group" data-index="' +
+              i +
+              '" aria-current="' +
+              (group === i) +
+              '"><i>' +
+              (i + 1) +
+              "</i><span>" +
+              esc(title(entry.name)) +
+              "</span></button>"
+          )
+          .join("") +
+        "</div>" +
+        '<div class="sony-list" data-scroll="items">' +
+        (g ? list(g.items) : "") +
+        "</div>";
+    }
+    host.style.setProperty("--category", colors[tab]);
+    host.innerHTML =
+      '<div class="sony-header"><strong>' +
+      esc(heading) +
+      "</strong><span>" +
+      count +
+      " / " +
+      total +
+      '</span></div><div class="sony-body">' +
+      rail +
+      content +
+      "</div>" +
+      '<div class="sony-footer"><span class="sony-mode">' +
+      l(
+        { still: "STILL", movie: "MOVIE", sq: "S&Q" }[mode],
+        { still: "静止影像", movie: "动态影像", sq: "S&Q" }[mode]
+      ) +
+      "</span>" +
+      (tab === "home" && mode !== "still" && !node
+        ? '<button type="button" data-cmd="page">◂ ' + l("Page", "翻页") + " ▸</button>"
+        : "") +
+      '<button type="button" data-cmd="back"><kbd>MENU</kbd> ' +
+      l("Back", "返回") +
+      "</button></div>";
+    for (const el of host.querySelectorAll("[data-scroll]")) {
+      const id = el.dataset.scroll;
+      if (lastScrollContext[id] === scrollContext[id]) el.scrollTop = prev[id] || 0;
+    }
+    lastScrollContext = scrollContext;
+    if (returnTo?.returnArea) {
+      focusAt(returnTo.returnArea, returnTo.returnIndex);
+    } else if (focus) {
+      if (node?.control) {
+        const choice =
+          host.querySelector('[data-area="choice"][aria-pressed="true"]') ||
+          host.querySelector('.sony-input input,[data-area="choice"]');
+        if (choice) choice.focus();
+        else host.querySelector('[data-cmd="back"]').focus();
+      } else if (node) {
+        if (host.querySelector('[data-area="entry"]')) focusAt("entry", 0);
+        else host.querySelector('[data-cmd="back"]').focus();
+      } else if (lookup) focusAt("result", 0);
+      else if (focusArea === "tab") focusAt("tab", order.indexOf(tab));
+      else if (focusArea === "group" && tab !== "home") focusAt("group", group);
+      else focusAt("item", 0);
+    } else if (keepFocus && focused.dataset.area) {
+      host
+        .querySelector('[data-area="' + focused.dataset.area + '"][data-index="' + focused.dataset.index + '"]')
+        ?.focus({ preventScroll: true });
+    }
+  }
+  function chooseTab(id) {
+    tab = id;
+    group = 0;
+    stack = [];
+    mainPage = 0;
+    focusArea = "tab";
+    $("emu-search").value = "";
+    $("emu-gaps").checked = false;
+    render(true);
+  }
+  function choose(v) {
+    const selected = stack.at(-1);
+    if (!selected?.control) return;
+    if (api.set(selected.control, v)) {
+      stack.pop();
+      render(true, selected);
+    }
+  }
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || !host.contains(b)) return;
+    const i = Number(b.dataset.index);
+    switch (b.dataset.area) {
+      case "tab":
+        chooseTab(order[i]);
+        break;
+      case "group":
+        group = i;
+        stack = [];
+        focusArea = "group";
+        render(true);
+        break;
+      case "item":
+      case "entry":
+        openItem(menuRows[i], b.dataset.area, i);
+        break;
+      case "choice":
+        choose(actions[i]);
+        break;
+      case "result": {
+        const h = searchRows[i];
+        tab = h.id;
+        group = h.gi;
+        openItem(h.item, "result", i);
+        break;
+      }
+    }
+    if (b.dataset.cmd === "back") back();
+    if (b.dataset.cmd === "page") {
+      mainPage = 1 - mainPage;
+      render(true);
+    }
+  });
+  host.addEventListener("submit", (e) => {
+    if (e.target.id !== "sony-edit-form") return;
+    e.preventDefault();
+    const control = api.control(stack.at(-1)?.control);
+    if (control) choose(e.target.elements.value.value + (control.range?.unit || ""));
+  });
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || (e.key === "Backspace" && e.target.tagName !== "INPUT")) {
+      e.preventDefault();
+      back();
+      return;
+    }
+    if (e.target.tagName === "INPUT" || !e.key.startsWith("Arrow")) return;
+    const b = e.target.closest("button"),
+      area = b?.dataset.area,
+      i = Number(b?.dataset.index);
+    if (!area) return;
+    e.preventDefault();
+    const n = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (n && area === "tab") {
+      chooseTab(order[(i + n + order.length) % order.length]);
+      return;
+    }
+    if (n && area === "group") {
+      group = Math.max(0, Math.min(i + n, groups(tab).length - 1));
+      focusArea = "group";
+      render(true);
+      return;
+    }
+    if (n) {
+      focusAt(area, i + n);
+      return;
+    }
+    if (e.key === "ArrowLeft") {
+      if (stack.length) {
+        back();
+        return;
+      }
+      if (area === "item" && tab !== "home") {
+        focusArea = "group";
+        focusAt("group", group);
+      } else focusAt("tab", order.indexOf(tab));
+    } else if (area === "tab") {
+      focusAt(tab === "home" ? "item" : "group", tab === "home" ? 0 : group);
+    } else if (area === "group") {
+      focusArea = "item";
+      focusAt("item", 0);
+    } else b.click();
+  });
+  $("emu-language").addEventListener("change", (e) => {
+    language = e.target.value;
+    stack = [];
+    render();
+    api.languageChanged();
+  });
+  $("emu-search").addEventListener("input", () => {
+    stack = [];
+    render();
+  });
+  $("emu-gaps").addEventListener("change", () => {
+    stack = [];
+    render();
+  });
+  document.querySelector(".emu-dial").addEventListener("click", (e) => {
+    if (!e.target.dataset.mode) return;
+    mode = e.target.dataset.mode;
+    stack = [];
+    group = 0;
+    mainPage = 0;
+    document
+      .querySelectorAll(".emu-dial button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    render();
+  });
+  return {
+    render,
+    controlName,
+    settingValue,
+    reset() {
+      stack = [];
+      render();
+    }
+  };
+};
+</script>
+<script>
+window.mountProfileEmulator = function (api) {
+  "use strict";
+  const { invoke, esc } = api,
+    $ = (id) => document.getElementById(id);
+  let owner = null,
+    original = null,
+    base = null,
+    menu = null,
+    controls = new Map(),
+    versions = [];
+  let active = false,
+    diff = false,
+    loading = false,
+    saving = false,
+    modelError = "",
+    notice = "",
+    loadId = 0,
+    previewId = 0;
+  const drafts = new Map();
+  let draft = null,
+    cards = [],
+    cardKey = "",
+    busy = false,
+    preparing = false,
+    writing = false,
+    ticket = null,
+    cardGeneration = 0,
+    keyArmed = false,
+    writeMessage = "";
+  const idOf = (t) => JSON.stringify([t.root, t.id, t.serial ?? null]);
+  const actualCard = () => cards.find((t) => idOf(t) === cardKey);
+  const chosenVersion = () => versions.find((v) => v.id === base?.version);
+  const screen = window.mountSonyScreen($("emu-screen"), {
+    esc,
+    menu: () => menu,
+    controls: () => Array.from(controls.values()),
+    control: (name) => controls.get(name),
+    value: (name) =>
+      draft?.edits.get(name) ?? draft?.changes.find((c) => c.name === name)?.after ?? controls.get(name)?.value,
+    set: edit,
+    languageChanged: renderDiff
+  });
+
+  function tabs(ids, index) {
+    ids.forEach((id, i) => {
+      const tab = $(id),
+        selected = i === index;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      $(tab.getAttribute("aria-controls")).hidden = !selected;
+    });
+  }
+  function wireTabs(ids, change) {
+    ids.forEach((id, i) => {
+      $(id).addEventListener("click", () => change(i));
+      $(id).addEventListener("keydown", (e) => {
+        const next = { ArrowRight: 1 - i, ArrowLeft: 1 - i, Home: 0, End: 1 }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        $(ids[next]).focus();
+        change(next);
+      });
+    });
+  }
+  wireTabs(["profile-details-tab", "emulator-tab"], (i) => {
+    active = i === 1;
+    tabs(["profile-details-tab", "emulator-tab"], i);
+    if (active && !loading && !menu) {
+      if (base) load();
+      else browse();
+    }
+    if (!active) cancelWrite();
+  });
+  function showDiff(flag) {
+    diff = flag;
+    tabs(["emu-menu-tab", "emu-diff-tab"], flag ? 1 : 0);
+    if (!flag) cancelWrite();
+    renderDiff();
+  }
+  wireTabs(["emu-menu-tab", "emu-diff-tab"], (i) => showDiff(i === 1));
+
+  function cancelWrite() {
+    cardGeneration++;
+    ticket = null;
+    keyArmed = false;
+    preparing = false;
+    writeMessage = "";
+    renderCard();
+  }
+  function renderVersions() {
+    const select = $("emu-version");
+    select.replaceChildren();
+    if (original) select.add(new Option("Camera original · " + api.baseName(original.key), ""));
+    for (const v of versions) select.add(new Option(v.label + " · " + api.baseName(v.key), v.id));
+    if (!select.options.length) select.add(new Option("Menu reference", ""));
+    select.value = base?.version || "";
+    select.disabled = loading || saving || select.options.length < 2;
+  }
+  function selectBase(next) {
+    cancelWrite();
+    base = next;
+    menu = null;
+    controls.clear();
+    modelError = "";
+    notice = "";
+    loading = false;
+    ++loadId;
+    ++previewId;
+    const key = base && JSON.stringify(base);
+    if (key && !drafts.has(key))
+      drafts.set(key, { edits: new Map(), changes: [], error: "", pending: false, label: "", saveId: null });
+    draft = key ? drafts.get(key) : null;
+    if (draft) draft.pending = false;
+    $("emu-label").value = draft?.label || "";
+    renderVersions();
+    renderDiff();
+    if (active && base) load();
+  }
+  function setProfile(key, view) {
+    const identity = view && JSON.stringify([key, view.digest]);
+    if (identity === owner?.identity) return;
+    if (!view) {
+      if (owner || !base) {
+        owner = null;
+        original = null;
+        versions = [];
+        selectBase(null);
+        if (active) browse();
+      }
+      return;
+    }
+    const saved = view.edited_copy;
+    owner = { key: saved?.key || key, identity };
+    original = saved ? null : { key, version: null, digest: view.digest };
+    versions = saved ? [saved] : [];
+    selectBase(saved ? { key: saved.key, version: saved.id, digest: saved.digest } : original);
+  }
+  $("emu-version").addEventListener("change", (e) => {
+    const saved = versions.find((v) => v.id === e.target.value);
+    selectBase(saved ? { key: saved.key, version: saved.id, digest: saved.digest } : original);
+  });
+  async function browse() {
+    const sequence = ++loadId;
+    loading = true;
+    renderVersions();
+    try {
+      const saved = await invoke("saved_profile_edits");
+      if (sequence !== loadId) return;
+      versions = saved;
+      if (saved.length) {
+        const v = saved[0];
+        selectBase({ key: v.key, version: v.id, digest: v.digest });
+        return;
+      }
+      notice = "Import an α7R VI profile to edit settings.";
+      screen.reset();
+    } catch (e) {
+      if (sequence === loadId) {
+        modelError = String(e);
+        screen.reset();
+      }
+    } finally {
+      if (sequence === loadId) {
+        loading = false;
+        renderVersions();
+        renderDiff();
+      }
+    }
+  }
+  async function load() {
+    const sequence = ++loadId;
+    loading = true;
+    renderVersions();
+    renderDiff();
+    try {
+      const data = await invoke("open_profile_emulator", { base });
+      if (sequence !== loadId) return;
+      menu = data;
+      versions = data.versions || [];
+      controls = new Map(data.controls.map((c) => [c.name, c]));
+      modelError = "";
+      screen.reset();
+      if (draft.edits.size) await preview();
+    } catch (e) {
+      if (sequence !== loadId) return;
+      modelError = String(e);
+      menu = null;
+      screen.reset();
+      try {
+        const saved = await invoke("saved_profile_edits");
+        if (sequence === loadId) versions = saved;
+      } catch {
+        /* Keep the profile read error visible. */
+      }
+    } finally {
+      if (sequence === loadId) {
+        loading = false;
+        renderVersions();
+        renderDiff();
+      }
+    }
+  }
+  function edit(name, value) {
+    const c = controls.get(name);
+    if (!draft || !c || loading || saving || writing) return false;
+    if (
+      c.text_limit &&
+      (value.length > c.text_limit ||
+        /[^ -~]/.test(value) ||
+        (name === "Still photo filename prefix" && !/^[A-Z0-9][A-Z0-9_]{2}$/.test(value)))
+    ) {
+      notice = "Use the characters and length accepted by this camera setting.";
+      renderDiff();
+      return false;
+    }
+    if (value === c.value) draft.edits.delete(name);
+    else draft.edits.set(name, value);
+    draft.saveId = null;
+    notice = "";
+    cancelWrite();
+    preview();
+    return true;
+  }
+  const edits = () => Array.from(draft.edits, ([name, value]) => ({ name, value }));
+  async function preview() {
+    const sequence = ++previewId,
+      session = draft;
+    session.error = "";
+    session.changes = [];
+    session.pending = !!session.edits.size;
+    renderDiff();
+    if (!session.pending) return;
+    try {
+      const result = await invoke("preview_profile_edits", { base, edits: edits() });
+      if (sequence === previewId) session.changes = result;
+    } catch (e) {
+      if (sequence === previewId) session.error = String(e);
+    } finally {
+      if (sequence === previewId) {
+        session.pending = false;
+        renderDiff();
+        screen.render();
+      }
+    }
+  }
+  function renderDiff() {
+    const requested = !!draft?.edits.size,
+      saved = chosenVersion();
+    const proposed = Array.from(draft?.edits || [], ([name, after]) => ({
+      name,
+      before: controls.get(name)?.value || "",
+      after
+    }));
+    const changes = requested ? (draft.changes.length ? draft.changes : proposed) : saved?.changes || [];
+    $("emu-count").textContent = String(changes.length);
+    $("emu-diff-title").textContent = requested
+      ? "Changes to this profile"
+      : saved
+        ? saved.label
+        : "Changes to this profile";
+    $("emu-state").textContent =
+      modelError ||
+      draft?.error ||
+      (loading ? "Opening camera profile…" : draft?.pending ? "Checking changes…" : notice);
+    $("emu-save-box").hidden = !!saved && !requested;
+    $("emu-save").disabled =
+      !menu || saving || loading || !requested || !!draft?.error || !!draft?.pending || !draft?.changes.length;
+    $("emu-label").disabled = saving;
+    $("emu-file").hidden = !saved || !menu?.path;
+    $("emu-file-path").textContent = saved ? menu?.path || "" : "";
+    $("emu-diff").innerHTML = changes.length
+      ? '<table class="emu-diff-table"><thead><tr><th>Setting</th><th>Before</th><th>After</th><th></th></tr></thead><tbody>' +
+        changes
+          .map(
+            (c) =>
+              "<tr><td>" +
+              esc(screen.controlName(c.name)) +
+              "</td><td><del>" +
+              esc(screen.settingValue(c.name, c.before || "—")) +
+              "</del></td><td><ins>" +
+              esc(screen.settingValue(c.name, c.after || "—")) +
+              "</ins></td><td>" +
+              (requested && draft.edits.has(c.name)
+                ? '<button type="button" class="btn-quiet" data-undo="' +
+                  esc(c.name) +
+                  '"' +
+                  (saving ? " disabled" : "") +
+                  ">Undo</button>"
+                : requested
+                  ? "<small>Linked</small>"
+                  : "") +
+              "</td></tr>"
+          )
+          .join("") +
+        "</tbody></table>"
+      : '<p class="muted">No changes in this session.</p>';
+    renderCard();
+  }
+  $("emu-diff").addEventListener("click", (e) => {
+    const name = e.target.closest("[data-undo]")?.dataset.undo;
+    if (!name || saving) return;
+    draft.edits.delete(name);
+    draft.saveId = null;
+    notice = "";
+    preview();
+    screen.render();
+  });
+  $("emu-label").addEventListener("input", (e) => {
+    if (draft) {
+      draft.label = e.target.value;
+      draft.saveId = null;
+    }
+  });
+  $("emu-save").addEventListener("click", async () => {
+    if ($("emu-save").disabled || saving) return;
+    const session = draft,
+      sequence = loadId,
+      ref = base;
+    saving = true;
+    session.saveId ||= crypto.randomUUID();
+    renderDiff();
+    renderVersions();
+    try {
+      const v = await invoke("save_profile_edits", {
+        base: ref,
+        edits: edits(),
+        label: session.label,
+        id: session.saveId
+      });
+      drafts.delete(JSON.stringify(ref));
+      if (sequence !== loadId) return;
+      versions = [v, ...versions.filter((old) => old.id !== v.id)];
+      selectBase({ key: ref.key, version: v.id, digest: v.digest });
+      notice = "Saved a separate copy · " + v.label;
+    } catch (e) {
+      if (sequence === loadId) notice = String(e);
+    } finally {
+      saving = false;
+      renderVersions();
+      renderDiff();
+    }
+  });
+
+  function renderCard() {
+    const visible = !!base?.version && !!menu && !draft?.edits.size;
+    $("emu-write-box").hidden = !visible;
+    $("emu-card").disabled = writing || cards.length < 2;
+    $("emu-prepare").disabled = !visible || busy || preparing || writing || !!ticket || !actualCard();
+    $("emu-write-confirm").hidden = !ticket || !visible;
+    $("emu-write").disabled = writing || busy;
+    $("emu-write-path").textContent = ticket?.path || "";
+    $("emu-write-status").textContent =
+      writeMessage || (visible && !cards.length ? "Insert a camera card to write this copy." : "");
+  }
+  function setTargets(next, isBusy) {
+    const oldKey = cardKey;
+    if (JSON.stringify(cards) !== JSON.stringify(next)) {
+      cards = next;
+      if (cards.length === 1) cardKey = idOf(cards[0]);
+      else if (!cards.some((c) => idOf(c) === cardKey)) cardKey = "";
+      const select = $("emu-card");
+      select.replaceChildren();
+      if (cards.length !== 1) select.add(new Option(cards.length ? "Choose a card" : "No card detected", ""));
+      for (const c of cards) select.add(new Option(c.label + " · " + c.root, idOf(c)));
+      select.value = cardKey;
+    }
+    if (oldKey !== cardKey || (isBusy && !busy && !writing)) cancelWrite();
+    busy = isBusy;
+    renderCard();
+  }
+  $("emu-card").addEventListener("change", (e) => {
+    cardKey = e.target.value;
+    cancelWrite();
+  });
+  $("emu-cancel-write").addEventListener("click", cancelWrite);
+  $("emu-prepare").addEventListener("click", async () => {
+    if ($("emu-prepare").disabled || !actualCard()) return;
+    const sequence = ++cardGeneration,
+      c = actualCard();
+    preparing = true;
+    writeMessage = "Checking available card slots…";
+    renderCard();
+    try {
+      const result = await invoke("prepare_edited_profile_write", {
+        base,
+        target: { root: c.root, id: c.id, serial: c.serial ?? null }
+      });
+      if (sequence !== cardGeneration) return;
+      ticket = result;
+      writeMessage = "Double-click to write, or activate the confirmation twice with the keyboard.";
+    } catch (e) {
+      if (sequence === cardGeneration) writeMessage = String(e);
+    } finally {
+      if (sequence === cardGeneration) {
+        preparing = false;
+        renderCard();
+      }
+    }
+  });
+  async function write() {
+    if (!ticket || writing || busy || !active || !diff || draft?.edits.size) return;
+    const sequence = cardGeneration,
+      token = ticket.token;
+    ticket = null;
+    keyArmed = false;
+    writing = true;
+    writeMessage = "Writing and verifying the card…";
+    api.profileWriting(true);
+    renderCard();
+    try {
+      const result = await invoke("write_edited_profile", { token });
+      if (sequence === cardGeneration)
+        writeMessage =
+          (result.status === "identical" ? "Already on card · " : "Verified on card · ") + result.path;
+    } catch (e) {
+      if (sequence === cardGeneration) writeMessage = String(e);
+    } finally {
+      writing = false;
+      api.profileWriting(false);
+      busy = api.busy();
+      renderCard();
+    }
+  }
+  $("emu-write").addEventListener("dblclick", write);
+  $("emu-write").addEventListener("keydown", (e) => {
+    if (e.repeat && ["Enter", " "].includes(e.key)) e.preventDefault();
+  });
+  $("emu-write").addEventListener("click", (e) => {
+    if (e.detail !== 0 || !ticket) return;
+    if (keyArmed) write();
+    else {
+      keyArmed = true;
+      writeMessage = "Activate again to confirm this card write.";
+      renderCard();
+    }
+  });
+  $("emu-write").addEventListener("blur", () => {
+    keyArmed = false;
+  });
+  return { setProfile, setTargets, leave: cancelWrite };
+};
+</script>
+<script>
 /* Current profiles are read from the local cache when this page is opened. */
 window.mountIntakePages = function (api) {
   "use strict";
@@ -719,6 +3046,7 @@ window.mountIntakePages = function (api) {
   let before = "", difference = null;
   let targets = [], picked = "", checking = false, checked = false, targetError = "";
   let writing = false, writeResult = null;
+  const emulator = window.mountProfileEmulator(api);
 
   function activate(id) {
     if (!pages.includes(id)) id = "intake";
@@ -726,6 +3054,7 @@ window.mountIntakePages = function (api) {
     const scroll = document.scrollingElement || document.documentElement;
     if (active) scrollPositions[active] = scroll.scrollTop;
     active = id;
+    if (id !== "profiles") emulator.leave();
     pages.forEach(name => {
       const chosen = name === id, tab = $("tab-" + name);
       tab.setAttribute("aria-selected", String(chosen));
@@ -763,6 +3092,7 @@ window.mountIntakePages = function (api) {
       $("profile-files").innerHTML = files.map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
       if (!selected) {
         key = ""; view = null; dirty = false;
+        emulator.setProfile("",null);
         $("profile-content").hidden = true;
         message("No current profiles yet. Import a card containing saved camera settings.");
         return;
@@ -797,6 +3127,7 @@ window.mountIntakePages = function (api) {
         }
       }
       view = data; dirty = false; page = 0;
+      emulator.setProfile(key,view);
       renderOverview();
       renderWrite();
       renderRows();
@@ -805,6 +3136,7 @@ window.mountIntakePages = function (api) {
     } catch (e) {
       if (token !== revision) return;
       view = null; dirty = true;
+      emulator.setProfile("",null);
       message("Couldn't read this current profile. " + e);
     }
   }
@@ -841,15 +3173,16 @@ window.mountIntakePages = function (api) {
 
   function renderWrite() {
     const target = chosenTarget(), busy = api.busy();
+    emulator.setTargets(targets,busy);
     if (writeResult?.scope !== writeScope(target)) writeResult = null;
     const conflict = !!writeResult?.existing;
     $("profile-target").disabled = writing || targets.length < 2;
-    $("profile-write").disabled = busy || writing || conflict || !target || !view?.card_source;
+    $("profile-write").disabled = busy || writing || conflict || !target || !view?.card_source || !!view?.edited_copy;
     $("profile-conflict").hidden = !conflict || writing;
     $("profile-replace").disabled = busy;
     $("profile-destination").textContent = target && view?.card_source ? api.importedPath(target.root,view.card_source) : "";
     const status = writing ? "Writing and verifying the profile…" : writeResult?.message || (
-      !view ? "" : !view.card_source ? "Import the original card to record the destination for this version."
+      !view ? "" : view.edited_copy ? "Open this saved copy in Emulator → Changes to write it to a card." : !view.card_source ? "Import the original card to record the destination for this version."
       : busy ? "Waiting for the current job to finish." : targetError ? "Couldn't list cards. " + targetError
       : !checked ? "Checking card readers…" : !targets.length ? "Insert a camera card to write this profile."
       : !target ? "Choose which card to write to." : "");
@@ -858,7 +3191,7 @@ window.mountIntakePages = function (api) {
 
   async function writeProfile(replacing) {
     const card = chosenTarget(), scope = writeScope(card);
-    if (!view?.card_source || !card || writing || api.busy()) return;
+    if (!view?.card_source || view.edited_copy || !card || writing || api.busy()) return;
     const replace = replacing && writeResult?.scope === scope ? writeResult.existing : null;
     if (replacing && !replace) return;
     const selection = { key, digest:view.digest, source:view.card_source, replace };
@@ -1840,10 +4173,55 @@ window.mountIntakePages = function (api) {
     { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
   ];
   var writtenProfiles = new Set();
+  var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
+  var demoControls = [
+    ["JPEG/HEIF switch","JPEG",["JPEG","HEIF (4:2:2)","HEIF (4:2:0)"]],
+    ["Still image file format","RAW",["RAW","JPEG","HEIF"]],["Still photo aspect ratio","3:2",["3:2","4:3","16:9","1:1"]],
+    ["ISO sensitivity","Auto",["Auto","ISO 100","ISO 400","ISO 800"]],["Focus mode","AF-C",["AF-S","AF-C","MF"]],
+    ["Exposure compensation","0 EV",["−1 EV","0 EV","+1 EV"]],["Grid line display","Off",["Off","On"]]
+  ].map(function(c){return {name:c[0],value:c[1],choices:c[2]};});
+  function editControls(base) {
+    if (!base.version && base.digest==="demo") return demoControls;
+    var saved=editedProfiles.get(base.version);
+    if(!saved || saved.version.digest!==base.digest) throw Error("The demo base changed.");
+    return saved.controls;
+  }
+  function changesFor(base,edits) {
+    var controls=editControls(base);
+    return edits.map(function(e){
+      var c=controls.find(function(v){return v.name===e.name;});
+      if(!c || !c.choices.includes(e.value)) throw Error("Unknown setting value.");
+      return {name:c.name,before:c.value,after:e.value};
+    }).filter(function(e){return e.before!==e.after;});
+  }
   /* ---------- The app's commands ---------- */
   function invoke(command, args) {
     args = args || {};
     switch (command) {
+      case "open_profile_emulator":
+        return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
+          memories:[],picture_profiles:[],path:demoProfile.path});
+      case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
+      case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
+      case "save_profile_edits": {
+        var changes=changesFor(args.base,args.edits);
+        if(!changes.length)return Promise.reject("No settings changed.");
+        var v={id:args.id,key:args.base.key,parent:args.base.version,base_digest:args.base.digest,digest:args.id,
+          created:new Date().toISOString(),label:args.label||"Edited copy",source:demoProfile.source,changes:changes};
+        var changed=copy(editControls(args.base));changes.forEach(function(e){changed.find(c=>c.name===e.name).value=e.after;});
+        editedProfiles.set(v.id,{version:v,controls:changed});return Promise.resolve(v);
+      }
+      case "prepare_edited_profile_write": {
+        if(!editedProfiles.has(args.base.version)||!roots.includes(args.target.root))return Promise.reject("Choose a saved copy and an inserted card.");
+        editTicket={token:crypto.randomUUID(),target:args.target,version:args.base.version,path:args.target.root+"SONY/CAMSET/CAMSET02.DAT"};
+        return Promise.resolve({token:editTicket.token,path:editTicket.path});
+      }
+      case "write_edited_profile": {
+        if(!editTicket||editTicket.token!==args.token||!roots.includes(editTicket.target.root))return Promise.reject("Review the card again.");
+        var ticket=editTicket;editTicket=null;
+        var slot=ticket.target.id+"/"+ticket.version, identical=editWrites.has(slot);
+        editWrites.set(slot,true);return Promise.resolve({status:identical?"identical":"written",path:ticket.path,check:{bytes:86,xxh64:"9acde0afe5b77fed"}});
+      }
       case "current_profiles": return Promise.resolve([copy(demoProfile)]);
       case "profile_write_targets":
         return Promise.resolve(roots.map(function (root) {

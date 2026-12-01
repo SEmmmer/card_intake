@@ -742,10 +742,55 @@
     { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
   ];
   var writtenProfiles = new Set();
+  var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
+  var demoControls = [
+    ["JPEG/HEIF switch","JPEG",["JPEG","HEIF (4:2:2)","HEIF (4:2:0)"]],
+    ["Still image file format","RAW",["RAW","JPEG","HEIF"]],["Still photo aspect ratio","3:2",["3:2","4:3","16:9","1:1"]],
+    ["ISO sensitivity","Auto",["Auto","ISO 100","ISO 400","ISO 800"]],["Focus mode","AF-C",["AF-S","AF-C","MF"]],
+    ["Exposure compensation","0 EV",["−1 EV","0 EV","+1 EV"]],["Grid line display","Off",["Off","On"]]
+  ].map(function(c){return {name:c[0],value:c[1],choices:c[2]};});
+  function editControls(base) {
+    if (!base.version && base.digest==="demo") return demoControls;
+    var saved=editedProfiles.get(base.version);
+    if(!saved || saved.version.digest!==base.digest) throw Error("The demo base changed.");
+    return saved.controls;
+  }
+  function changesFor(base,edits) {
+    var controls=editControls(base);
+    return edits.map(function(e){
+      var c=controls.find(function(v){return v.name===e.name;});
+      if(!c || !c.choices.includes(e.value)) throw Error("Unknown setting value.");
+      return {name:c.name,before:c.value,after:e.value};
+    }).filter(function(e){return e.before!==e.after;});
+  }
   /* ---------- The app's commands ---------- */
   function invoke(command, args) {
     args = args || {};
     switch (command) {
+      case "open_profile_emulator":
+        return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
+          memories:[],picture_profiles:[],path:demoProfile.path});
+      case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
+      case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
+      case "save_profile_edits": {
+        var changes=changesFor(args.base,args.edits);
+        if(!changes.length)return Promise.reject("No settings changed.");
+        var v={id:args.id,key:args.base.key,parent:args.base.version,base_digest:args.base.digest,digest:args.id,
+          created:new Date().toISOString(),label:args.label||"Edited copy",source:demoProfile.source,changes:changes};
+        var changed=copy(editControls(args.base));changes.forEach(function(e){changed.find(c=>c.name===e.name).value=e.after;});
+        editedProfiles.set(v.id,{version:v,controls:changed});return Promise.resolve(v);
+      }
+      case "prepare_edited_profile_write": {
+        if(!editedProfiles.has(args.base.version)||!roots.includes(args.target.root))return Promise.reject("Choose a saved copy and an inserted card.");
+        editTicket={token:crypto.randomUUID(),target:args.target,version:args.base.version,path:args.target.root+"SONY/CAMSET/CAMSET02.DAT"};
+        return Promise.resolve({token:editTicket.token,path:editTicket.path});
+      }
+      case "write_edited_profile": {
+        if(!editTicket||editTicket.token!==args.token||!roots.includes(editTicket.target.root))return Promise.reject("Review the card again.");
+        var ticket=editTicket;editTicket=null;
+        var slot=ticket.target.id+"/"+ticket.version, identical=editWrites.has(slot);
+        editWrites.set(slot,true);return Promise.resolve({status:identical?"identical":"written",path:ticket.path,check:{bytes:86,xxh64:"9acde0afe5b77fed"}});
+      }
       case "current_profiles": return Promise.resolve([copy(demoProfile)]);
       case "profile_write_targets":
         return Promise.resolve(roots.map(function (root) {

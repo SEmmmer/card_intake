@@ -106,6 +106,8 @@ pub struct View {
     pub profile: Profile,
     /// Exact card-relative destination recorded when these bytes were imported.
     pub card_source: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edited_copy: Option<super::emulator::Revision>,
     pub path: PathBuf,
     pub mapping_path: PathBuf,
     pub reference_license: &'static str,
@@ -158,7 +160,7 @@ fn section_name(exact_a1: bool, index: usize) -> String {
     format!("Memory section {index}")
 }
 
-fn scope<'a>(
+pub(super) fn scope<'a>(
     profile: &'a Profile,
     doc: &'a records::Document<'_>,
     section: usize,
@@ -261,6 +263,7 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         reference_license: include_str!("mapping/LICENSE-camset.txt"),
         profile,
         card_source: None,
+        edited_copy: None,
         digest: String::new(),
         layout: String::new(),
         sections: Vec::new(),
@@ -411,7 +414,7 @@ pub struct Confirmation {
     pub value: String,
 }
 
-fn settings_file(root: &Path, key: &Path) -> Result<(Profile, Vec<u8>), String> {
+pub(super) fn settings_file(root: &Path, key: &Path) -> Result<(Profile, Vec<u8>), String> {
     let (file, mut profile) = open(root, key)?;
     if profile.size > MAX_DECODE || profile.kind != "Sony camera settings" {
         return Err("This format has no identified menu record boundaries.".into());

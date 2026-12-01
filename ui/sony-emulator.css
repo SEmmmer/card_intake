@@ -1,0 +1,426 @@
+/* Camera-native navigation stays inside the LCD; file operations use Card Intake controls. */
+.profile-tabs {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  margin-top: 12px;
+}
+.profile-tabs [role="tab"] {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 9px 1px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.profile-tabs [aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+.emu-toolbar {
+  margin-top: 18px;
+  align-items: end;
+}
+.emu-toolbar label:first-child {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+.emu-toolbar label:last-child {
+  flex: 0 1 auto;
+}
+.emu-tabs {
+  gap: 18px;
+}
+#emu-count {
+  font: 12px var(--font-mono);
+  margin-left: 4px;
+  color: var(--muted);
+}
+#emu-state:empty,
+#emu-write-status:empty {
+  display: none;
+}
+.emu-tools {
+  display: flex;
+  gap: 10px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 16px 0 12px;
+}
+.emu-tools input[type="search"] {
+  min-width: 8em;
+  flex: 1 1 160px;
+  max-width: 340px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font: inherit;
+}
+.emu-tools label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.emu-dial {
+  display: inline-flex;
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  padding: 2px;
+  border-radius: 6px;
+}
+.emu-dial button {
+  font: 600 13px var(--font-body, sans-serif);
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 11px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+.emu-dial [aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.sony-screen {
+  --category: #c4294c;
+  --select: #ca4c13;
+  --lcdtext: #f7f7f5;
+  --lcdmuted: #a9aeb7;
+  color-scheme: dark;
+  margin: 0 auto 20px 0;
+  width: 100%;
+  max-width: 980px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  background: #111216;
+  border: 5px solid #242529;
+  border-radius: 9px;
+  color: var(--lcdtext);
+  box-shadow: 0 2px 6px #0002;
+  font-family: "Barlow Semi Condensed", "Microsoft YaHei UI", "Yu Gothic UI", sans-serif;
+  font-size: clamp(14px, 1.65vw, 19px);
+  line-height: 1.35;
+  overflow: hidden;
+}
+.sony-screen * {
+  box-sizing: border-box;
+}
+.sony-screen button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  letter-spacing: normal;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  box-shadow: none;
+  min-width: 0;
+}
+.sony-screen button:focus-visible,
+.sony-screen input:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+.sony-header,
+.sony-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #17181c;
+  padding: 0.42em 0.8em;
+}
+.sony-header {
+  border-bottom: 1px solid #47484d;
+  font-weight: 600;
+}
+.sony-header strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sony-header > span {
+  white-space: nowrap;
+  color: #dadbdd;
+  font-size: 0.84em;
+  font-variant-numeric: tabular-nums;
+}
+.sony-body {
+  --lcd-height: clamp(300px, 51cqw, 464px);
+  display: flex;
+  height: var(--lcd-height);
+  overflow: hidden;
+  min-width: 0;
+  background: linear-gradient(115deg, #1b1c21, #101115 58%);
+}
+.sony-rail {
+  flex: 0 0 clamp(32px, 6%, 58px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #0b0c0e;
+  padding: 2px 2px 3px 0;
+}
+.sony-rail button {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  flex: 1;
+  color: #fff;
+  background: color-mix(in srgb, var(--rail) 67%, #17181c);
+}
+.sony-rail button[aria-current="true"] {
+  background: var(--rail);
+  box-shadow: inset 3px 0 #fff;
+}
+.sony-rail svg {
+  width: 54%;
+  max-width: 27px;
+  height: 60%;
+}
+.sony-groups {
+  flex: 0 0 33%;
+  overflow: auto;
+  min-width: 0;
+  border-right: 1px solid #56575c;
+  background: #222329;
+}
+.sony-groups button {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  width: 100%;
+  min-height: 2.45em;
+  padding: 4px 5px 4px 0;
+  border-bottom: 1px solid #34353a;
+  overflow-wrap: anywhere;
+}
+.sony-groups i {
+  flex: 0 0 1.65em;
+  text-align: center;
+  background: var(--category);
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sony-groups [aria-current="true"],
+.sony-screen .sony-row:focus-visible,
+.sony-main-grid button:focus-visible {
+  background: var(--select);
+  color: #fff;
+}
+.sony-list,
+.sony-detail,
+.sony-results {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #696a70 #202125;
+}
+.sony-detail,
+.sony-results {
+  background: #212227;
+}
+.sony-list {
+  background: #24252a;
+}
+.sony-screen .sony-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55em;
+  width: 100%;
+  min-height: 2.45em;
+  padding: 0.34em 0.65em;
+  border-bottom: 1px solid #3c3d43;
+}
+.sony-row span,
+.sony-row b {
+  overflow-wrap: anywhere;
+}
+.sony-groups button,
+.sony-list > .sony-row {
+  min-height: calc(var(--lcd-height) / 7);
+}
+.sony-row b {
+  color: #d0d2d7;
+  font-size: 0.86em;
+  font-weight: 500;
+  text-align: right;
+}
+.sony-row.gap b,
+.sony-row.camera b {
+  font-size: 0.72em;
+  color: var(--lcdmuted);
+}
+.sony-screen .sony-row:hover,
+.sony-groups button:not([aria-current="true"]):hover,
+.sony-main-grid button:hover {
+  background: #484950;
+}
+.sony-screen .sony-row[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--select);
+}
+.sony-results small {
+  display: block;
+  color: var(--lcdmuted);
+  font-size: 0.65em;
+  margin-bottom: 2px;
+}
+.sony-notice,
+.sony-input {
+  padding: 1.35em;
+  line-height: 1.5;
+}
+.sony-input {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.sony-input label {
+  display: grid;
+  gap: 8px;
+}
+.sony-input input {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid #999;
+  background: #101114;
+  color: white;
+  padding: 7px 10px;
+}
+.sony-input small,
+.sony-notice p {
+  color: var(--lcdmuted);
+}
+.sony-screen .sony-set {
+  background: var(--select);
+  padding: 0.3em 1.2em;
+}
+.sony-footer {
+  justify-content: flex-end;
+  min-height: 2em;
+  font-size: 0.78em;
+  color: #d2d3d7;
+  border-top: 1px solid #47484d;
+}
+.sony-footer .sony-mode {
+  margin-right: auto;
+  color: #b6bac2;
+}
+.sony-footer button {
+  padding: 0.1em 0.4em;
+}
+.sony-footer kbd {
+  font: 600 0.82em sans-serif;
+  border: 1px solid #aaa;
+  border-radius: 2px;
+  padding: 1px 3px;
+}
+.sony-main-grid {
+  flex: 1;
+  display: grid;
+  align-content: stretch;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  min-width: 0;
+  overflow: auto;
+}
+.sony-main-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  background: #292a30;
+  padding: 0.4em 0.55em;
+  overflow-wrap: anywhere;
+}
+.sony-main-grid small {
+  display: block;
+  font-size: 0.72em;
+  color: var(--lcdmuted);
+}
+.sony-main-grid strong {
+  font-size: 1.13em;
+  line-height: 1.15;
+}
+.emu-review,
+.emu-card-write {
+  max-width: 980px;
+}
+.emu-diff-table {
+  width: 100%;
+  min-width: 0;
+  border-collapse: collapse;
+  margin: 14px 0;
+  table-layout: fixed;
+}
+.emu-diff-table th,
+.emu-diff-table td {
+  text-align: left;
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.emu-diff-table th {
+  color: var(--muted);
+  font-size: 12px;
+}
+.emu-diff-table th:last-child {
+  width: 60px;
+}
+.emu-diff-table del {
+  color: var(--muted);
+}
+.emu-diff-table ins {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.emu-save {
+  margin-top: 18px;
+}
+#emu-write-path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+#emu-file-path {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .emu-tools {
+    gap: 8px;
+  }
+  .sony-screen {
+    font-size: 14px;
+    border-width: 3px;
+  }
+  .sony-groups {
+    flex-basis: 32%;
+  }
+  .sony-groups i {
+    flex-basis: 1.2em;
+  }
+  .sony-screen .sony-row {
+    align-items: start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sony-row b {
+    text-align: left;
+  }
+  .sony-main-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .emu-diff-table {
+    font-size: 13px;
+  }
+}

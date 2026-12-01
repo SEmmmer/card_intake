@@ -52,6 +52,7 @@ async function app(t, network = true, options = {}) {
     Channel: class { onmessage() {} },
     invoke: (command, args) => {
       calls.push({ command, args });
+      if (Object.hasOwn(options.emulator || {},command)) return options.emulator[command](args);
       switch (command) {
         case 'current_profiles': return Promise.resolve(options.currentProfiles || []);
         case 'read_current_profile': return options.readProfile(args);
@@ -168,7 +169,9 @@ async function app(t, network = true, options = {}) {
     }
   } };
   if (options.ledger) Object.assign(fixture.ledger, options.ledger);
-  window.eval(fs.readFileSync(path.join(__dirname, '../../ui/profile-page.js'), 'utf8'));
+  for (const file of ['sony-menu.js','sony-screen.js','sony-emulator.js','profile-page.js']) {
+    window.eval(fs.readFileSync(path.join(__dirname, '../../ui', file), 'utf8'));
+  }
   window.eval(window.document.querySelector('script:not([src])').textContent);
   await settle();
   const $ = selector => window.document.querySelector(selector);
@@ -364,6 +367,90 @@ test('profiles open the latest cached slot, page and filter entries, compare and
   const global = a.$('#profile-overview details');
   assert.equal(global.querySelector('summary').textContent,'Global settings');
   assert.equal(global.open,false);
+});
+
+test('Sony emulator preserves drafts, reviews linked changes and requires a fresh double-click for a saved card copy', async t => {
+  const choices=['JPEG','HEIF (4:2:2)'], cards=[{root:'E:\\',id:'card',serial:'one',label:'Sony SD'}];
+  const original={key:'model/SONY/CAMSET/CAMSET01.DAT',digest:'camera',version:null}; let saved, preparations=0;
+  const controls=(version)=>[{name:'JPEG/HEIF switch',choices,value:version?choices[1]:choices[0]},
+    {name:'Still image file format',choices:['JPEG','HEIF'],value:version?'HEIF':'JPEG'}];
+  const changed=[{name:'JPEG/HEIF switch',before:'JPEG',after:choices[1]},{name:'Still image file format',before:'JPEG',after:'HEIF'}];
+  const a=await app(t,true,{writeTargets:cards,currentProfiles:[{key:original.key,size:100,modified:'today'}],
+    readProfile:async()=>({profile:{source:'CAMSET01.DAT',size:100,kind:'Sony camera settings',model:'ILCE-7RM6',fields:[]},
+      digest:original.digest,raw_pages:0,section:0,total:0,sections:[{name:'Global',count:0}],rows:[],highlights:[]}),
+    emulator:{
+      open_profile_emulator:async({base})=>({controls:controls(base.version),versions:saved?[saved]:[],memories:[],picture_profiles:[]}),
+      preview_profile_edits:async({edits})=>{assert.deepEqual(plain(edits),[{name:'JPEG/HEIF switch',value:choices[1]}]);return changed;},
+      save_profile_edits:async({base,id,label})=>{assert.deepEqual(plain(base),original);return saved={key:base.key,id,digest:'edit',changes:changed,label};},
+      prepare_edited_profile_write:async({base})=>{assert.equal(base.version,saved.id);return {token:'ticket'+(++preparations),path:'E:\\SONY\\CAMSET\\CAMSET02.DAT'};},
+      write_edited_profile:async({token})=>{assert.equal(token,'ticket'+preparations);return {status:'written',path:'E:\\SONY\\CAMSET\\CAMSET02.DAT'};}
+    }});
+  const click=async sel=>{a.$(sel).click();await settle();};
+  const button=(area,text)=>Array.from(a.window.document.querySelectorAll('#emu-screen [data-area="'+area+'"]')).find(b=>b.textContent.includes(text));
+  await click('#tab-profiles');await click('#emulator-tab');
+  assert.equal(a.$('#profile-details-panel').hidden,true);
+  assert.equal(a.window.document.querySelectorAll('.sony-rail button').length,8);
+  a.$('#emu-gaps').click();assert.ok(button('result','高ISO降噪'));
+  assert.equal(button('result','拍摄 / 影像质量/记录JPEG/HEIF切换'),undefined);a.$('#emu-gaps').click();
+  a.$('[data-mode="movie"]').click();assert.equal(button('item','JPEG/HEIF切换'),undefined);
+  a.$('[data-mode="still"]').click();button('item','JPEG/HEIF切换').click();
+  button('choice','HEIF (4:2:2)').click();await settle();
+  await click('#profile-details-tab');await click('#emulator-tab');await click('#emu-diff-tab');
+  assert.equal(a.$('#emu-count').textContent,'2');assert.equal(a.$('#emu-diff ins').textContent,choices[1]);
+  assert.match(a.$('#emu-diff').textContent,/文件格式JPEGHEIFLinked/);
+  await click('#emu-diff [data-undo]');assert.equal(a.$('#emu-count').textContent,'0');assert.equal(a.$('#emu-save').disabled,true);
+  await click('#emu-menu-tab');button('item','JPEG/HEIF切换').click();button('choice','HEIF (4:2:2)').click();await settle();await click('#emu-diff-tab');
+  a.type('#emu-label','Night');await click('#emu-save');
+  assert.equal(a.$('#emu-version').value,saved.id);assert.equal(a.$('#emu-version').options.length,2);
+  assert.equal(a.$('#emu-write-box').hidden,false);assert.equal(a.$('#emu-write-confirm').hidden,true);
+  await click('#emu-prepare');assert.match(a.$('#emu-write-path').textContent,/CAMSET02/);
+  const pointer=type=>a.$('#emu-write').dispatchEvent(new a.window.MouseEvent(type,{detail:type==='dblclick'?2:1,bubbles:true}));
+  pointer('click');assert.equal(a.calls.filter(c=>c.command==='write_edited_profile').length,0);
+  await click('#emu-menu-tab');await click('#emu-diff-tab');pointer('dblclick');assert.equal(a.calls.filter(c=>c.command==='write_edited_profile').length,0);
+  await click('#emu-prepare');pointer('click');pointer('dblclick');pointer('dblclick');await settle();
+  assert.equal(a.calls.filter(c=>c.command==='write_edited_profile').length,1);
+  assert.equal(a.calls.filter(c=>c.command==='write_current_profile').length,0);
+  assert.match(a.$('#emu-write-status').textContent,/Verified on card/);
+  await click('#emu-prepare');await click('#emu-write');
+  assert.equal(a.calls.filter(c=>c.command==='write_edited_profile').length,1);
+  await click('#emu-write');assert.equal(a.calls.filter(c=>c.command==='write_edited_profile').length,2);
+});
+
+test('the emulator catalog and saved edits can be opened without a current camera original', async t => {
+  const version={id:'independent-copy',key:'body/SONY/CAMSET/CAMSET01.DAT',label:'Indoor',digest:'edit',
+    changes:[{name:'Grid line display',before:'Off',after:'On'}]};
+  const a=await app(t,true,{currentProfiles:[],emulator:{saved_profile_edits:async()=>[version],
+    open_profile_emulator:async({base})=>{
+      assert.equal(base.version,version.id);
+      return {controls:[],versions:[version],memories:[],picture_profiles:[]};
+    }}});
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  assert.equal(a.$('#emu-version').value,version.id);
+  assert.equal(a.window.document.querySelectorAll('.sony-rail button').length,8);
+  a.$('#emu-diff-tab').click();await settle();
+  assert.match(a.$('#emu-diff').textContent,/关开/);
+  assert.equal(a.$('#emu-save-box').hidden,true);
+});
+
+test('Creative Look edits reach the selected look and registered shooting memories stay in their own mode', async t => {
+  const choices=['ST (Standard)','PT (Portrait)'];
+  const set=(name,value)=>({name,value,choices:[],range:{min:-9,max:9,unit:''}});
+  const controls=[{name:'Creative Look',value:choices[0],choices},set('ST · Contrast','0'),set('PT · Contrast','4')];
+  const version={id:'version',key:'model/SONY/CAMSET/CAMSET01.DAT',label:'Daylight',digest:'edit',changes:[]};
+  const memories=['Still MR1 · General','Movie MR1 · Video'].map(name=>({name,fields:[['Saved exposure','F4']]}));
+  const a=await app(t,true,{currentProfiles:[],emulator:{
+    saved_profile_edits:async()=>[version],open_profile_emulator:async()=>({controls,versions:[version],memories,picture_profiles:[]}),
+    preview_profile_edits:async({edits})=>edits.map(e=>({name:e.name,before:'0',after:e.value}))
+  }});
+  const find=(area,label)=>Array.from(a.window.document.querySelectorAll('#emu-screen [data-area="'+area+'"]')).find(b=>b.textContent.includes(label));
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  a.type('#emu-search','创意外观');find('result','创意外观').click();
+  find('entry','ST · 对比度').click();a.$('#sony-edit-form input').value='2';a.$('#sony-edit-form').dispatchEvent(new a.window.Event('submit',{bubbles:true,cancelable:true}));await settle();
+  assert.deepEqual(plain(a.last('preview_profile_edits').edits),[{name:'ST · Contrast',value:'2'}]);
+  a.type('#emu-search','拍摄设置存储');find('result','拍摄设置存储').click();
+  assert.ok(find('entry','General'));assert.equal(find('entry','Video'),undefined);
+  a.$('[data-mode="movie"]').click();find('result','拍摄设置存储').click();
+  assert.ok(find('entry','Video'));assert.equal(find('entry','General'),undefined);
 });
 
 test('memory differences show each value with its sections and keep the global view independent', async t => {

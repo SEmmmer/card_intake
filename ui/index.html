@@ -501,6 +501,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .copy-job-result.warn { color: var(--warn); }
 #send-job { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 12px; }
 </style>
+<link rel="stylesheet" href="sony-emulator.css">
 </head>
 <body>
 
@@ -642,8 +643,13 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   <section id="page-profiles" class="app-page" role="tabpanel" aria-labelledby="tab-profiles" hidden>
     <div class="sec-head"><h2 class="sec-title">Camera profiles</h2><button type="button" class="btn-quiet" id="profile-refresh">Refresh</button></div>
     <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
-    <p id="profile-state" role="status" aria-live="polite"></p>
-    <div id="profile-content" hidden>
+      <div class="profile-tabs" role="tablist" aria-label="Camera profile views">
+        <button type="button" role="tab" id="profile-details-tab" aria-controls="profile-details-panel" aria-selected="true">Profile details</button>
+        <button type="button" role="tab" id="emulator-tab" aria-controls="emulator-panel" aria-selected="false" tabindex="-1">Emulator</button>
+      </div>
+      <div id="profile-details-panel" role="tabpanel" aria-labelledby="profile-details-tab">
+      <p id="profile-state" role="status" aria-live="polite"></p>
+      <div id="profile-content" hidden>
       <div class="prof-card prof-write" role="group" aria-label="Write profile to card">
         <div class="prof-picker"><label for="profile-target">Destination card</label><select id="profile-target"></select></div>
         <button type="button" class="btn-small" id="profile-write" disabled>Write to inserted card</button>
@@ -677,7 +683,49 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
         <div id="profile-rows"></div>
         <div class="prof-paging"><button type="button" class="btn-quiet" id="profile-prev">Previous</button><span id="profile-range" aria-live="polite"></span><button type="button" class="btn-quiet" id="profile-next">Next</button></div>
       </section>
-    </div>
+      </div>
+      </div>
+      <section id="emulator-panel" role="tabpanel" aria-labelledby="emulator-tab" hidden>
+        <div class="emu-toolbar prof-controls">
+          <label>Profile version<select id="emu-version"></select></label>
+          <label>Menu language<select id="emu-language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+        </div>
+        <div class="profile-tabs emu-tabs" role="tablist" aria-label="Emulator views">
+          <button type="button" role="tab" id="emu-menu-tab" aria-controls="emu-menu-panel" aria-selected="true">Camera menu</button>
+          <button type="button" role="tab" id="emu-diff-tab" aria-controls="emu-diff-panel" aria-selected="false" tabindex="-1">Changes <span id="emu-count">0</span></button>
+        </div>
+        <p id="emu-state" role="status" class="muted"></p>
+        <div id="emu-menu-panel" role="tabpanel" aria-labelledby="emu-menu-tab">
+          <div class="emu-tools">
+            <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
+              <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
+            </div>
+            <input type="search" id="emu-search" aria-label="Search camera menu" placeholder="Search menu">
+            <label><input type="checkbox" id="emu-gaps"> Mapping gaps</label>
+          </div>
+          <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+        </div>
+        <div id="emu-diff-panel" role="tabpanel" aria-labelledby="emu-diff-tab" hidden>
+          <div class="prof-card emu-review">
+            <h3 id="emu-diff-title">Changes to this profile</h3>
+            <div id="emu-diff"></div>
+            <details id="emu-file" hidden><summary>Saved file location</summary><p id="emu-file-path"></p></details>
+            <div class="prof-controls emu-save" id="emu-save-box">
+              <label>Copy name<input id="emu-label" maxlength="56" placeholder="Edited copy"></label>
+              <button type="button" class="btn" id="emu-save" disabled>Confirm &amp; save copy</button>
+            </div>
+          </div>
+          <div class="prof-card emu-card-write" id="emu-write-box" hidden>
+            <h3>Write saved copy to card</h3>
+            <div class="prof-controls"><label>Destination card<select id="emu-card"><option value="">No card detected</option></select></label>
+              <button type="button" class="btn-small" id="emu-prepare">Review destination</button></div>
+            <div id="emu-write-confirm" hidden><p id="emu-write-path"></p>
+              <button type="button" class="btn" id="emu-write">Double-click to confirm write</button>
+              <button type="button" class="btn-quiet" id="emu-cancel-write">Cancel</button></div>
+            <p role="status" id="emu-write-status"></p>
+          </div>
+        </div>
+      </section>
   </section>
 
   <div class="overlay" id="deliver-dialog" hidden>
@@ -702,6 +750,9 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="sony-menu.js"></script>
+<script src="sony-screen.js"></script>
+<script src="sony-emulator.js"></script>
 <script src="profile-page.js"></script>
 <script>
 (function () {

@@ -28,7 +28,7 @@ fn origin_path(key: &Path, digest: &str) -> Option<PathBuf> {
 
 // The cache shares one Sony slot across SD and CFexpress. Only the recorded
 // source retains PRIVATE/ and the original casing used by the camera.
-fn validate_source(key: &Path, source: &Path) -> Result<(), String> {
+pub(super) fn validate_source(key: &Path, source: &Path) -> Result<(), String> {
     let valid = |p: &Path| {
         p.components().all(|c| matches!(c, Component::Normal(s) if !s.to_string_lossy().contains([':', '\\', '\0'])))
     };
@@ -170,8 +170,28 @@ pub fn write(
         return Err("The original card path changed. Refresh the profile.".into());
     }
     let file = copies::file(&root.join("current"), selection.key.clone())?;
+    write_copy(
+        &file,
+        &selection.digest,
+        selection.replace.as_ref(),
+        card,
+        recorded,
+        cancel,
+        check_card,
+    )
+}
+
+pub(super) fn write_copy(
+    file: &copies::CopyFile,
+    digest: &str,
+    replace: Option<&FileCheck>,
+    card: &Path,
+    recorded: &Path,
+    cancel: &AtomicBool,
+    check_card: impl Fn() -> Result<(), String>,
+) -> Result<Outcome, String> {
     let mut input = copies::open(&file.source)?;
-    if archive::fingerprint(&mut input, cancel)? != selection.digest {
+    if archive::fingerprint(&mut input, cancel)? != digest {
         return Err("The current profile changed. Refresh it before writing.".into());
     }
     input.rewind().map_err(|e| e.to_string())?;
@@ -180,7 +200,7 @@ pub fn write(
     let existing = destination(card, recorded, cancel)?;
     if let Some(check) = &existing {
         let hash = copies::stream(&mut input, None, file.size, cancel, |_| {})?;
-        copies::unchanged(&file)?;
+        copies::unchanged(file)?;
         check_card()?;
         if *check == FileCheck::new(file.size, hash) {
             return Ok(Outcome::Identical {
@@ -188,14 +208,14 @@ pub fn write(
                 check: check.clone(),
             });
         }
-        if selection.replace.as_ref() != Some(check) {
+        if replace != Some(check) {
             return Ok(Outcome::Conflict {
                 path,
                 existing: check.clone(),
             });
         }
         input.rewind().map_err(|e| e.to_string())?;
-    } else if selection.replace.is_some() {
+    } else if replace.is_some() {
         return Err("The file selected for replacement disappeared. Check the card again.".into());
     }
     let mut temp = archive::temporary(card, recorded)?;
@@ -206,10 +226,10 @@ pub fn write(
         cancel,
         |_| {},
     )?;
-    copies::unchanged(&file)?;
+    copies::unchanged(file)?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
     let staged = temp.reopen().map_err(|e| e.to_string())?;
-    if archive::fingerprint(staged, cancel)? != selection.digest {
+    if archive::fingerprint(staged, cancel)? != digest {
         return Err("The staged card file failed verification. Retry the write.".into());
     }
     check_card()?;

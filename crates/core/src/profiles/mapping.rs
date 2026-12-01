@@ -6,6 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::LazyLock;
+pub(super) mod editor;
 pub(super) mod sony_looks;
 pub(super) mod sony_memory;
 pub(super) mod sony_picture;
@@ -86,6 +87,17 @@ struct Scale {
 }
 
 impl UsbGroup {
+    fn records<'a>(&self, rows: &[Record<'a>]) -> Option<Vec<Record<'a>>> {
+        self.ids
+            .iter()
+            .map(|id| {
+                let mut matches = rows.iter().copied().filter(|r| r.id == *id);
+                let record = matches.next()?;
+                (matches.next().is_none() && self.matches(record)).then_some(record)
+            })
+            .collect()
+    }
+
     fn source(&self) -> String {
         let mut source = self.ptp.as_ref().map_or_else(
             || BODY.usb_source.clone(),
@@ -295,15 +307,11 @@ pub(super) fn usb_groups(scope: Scope<'_>, rows: &[Record<'_>]) -> Vec<Meaning> 
     BODY.usb_groups
         .iter()
         .filter_map(|group| {
-            let mut bytes = Vec::with_capacity(group.ids.len());
-            for id in &group.ids {
-                let mut matches = rows.iter().filter(|r| r.id == *id);
-                let record = matches.next()?;
-                if matches.next().is_some() || !group.matches(*record) {
-                    return None;
-                }
-                bytes.extend_from_slice(record.data);
-            }
+            let bytes: Vec<u8> = group
+                .records(rows)?
+                .iter()
+                .flat_map(|r| r.data.iter().copied())
+                .collect();
             Some(group.observation(&bytes))
         })
         .collect()

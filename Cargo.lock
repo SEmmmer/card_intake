@@ -436,6 +436,7 @@ dependencies = [
  "tempfile",
  "ureq",
  "url",
+ "uuid",
  "walkdir",
  "windows-sys 0.59.0",
  "xxhash-rust",
