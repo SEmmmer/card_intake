@@ -46,7 +46,7 @@ window.sonyMenuCatalog = [
       {"name": ["Camera Set. Memory", "拍摄设置存储"], "mode": "both", "controls": ["@memories"]},
       {"name": ["Change Title", "标题变更"], "mode": "both", "controls": ["@titles"]},
       {"name": ["Automatic Update", "自动更新"], "mode": "both"},
-      {"name": ["Shoot Mode", "照相模式"], "mode": "both"},
+      {"name": ["Shoot Mode", "照相模式"], "mode": "both", "shootMode": true},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "still"},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},

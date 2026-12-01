@@ -743,6 +743,12 @@
   ];
   var writtenProfiles = new Set();
   var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
+  var demoMemories = [
+    { name: "Still MR1 · Portrait", fields: [["Saved exposure","F2.8 · 1/250 s"],["Saved exposure mode","Aperture priority"],["ISO sensitivity","ISO 100"]] },
+    { name: "Still MR2 · Action", fields: [["Saved exposure","F4 · 1/2000 s"],["Focus mode","AF-C"]] },
+    { name: "Movie MR1 · Cinema", fields: [["Saved exposure","F4 · 1/50 s"],["Movie file format","XAVC S 4K"],["Recording frame rate","24p"]] },
+    { name: "Movie MR3 · Slow", fields: [["Saved exposure","F2.8 · 1/250 s"],["Movie file format","XAVC HS 4K"],["Recording frame rate","120p"]] }
+  ];
   var demoControls = [
     ["JPEG/HEIF switch","JPEG",["JPEG","HEIF (4:2:2)","HEIF (4:2:0)"]],
     ["Still image file format","RAW",["RAW","JPEG","HEIF"]],["Still photo aspect ratio","3:2",["3:2","4:3","16:9","1:1"]],
@@ -769,7 +775,7 @@
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:[],picture_profiles:[],path:demoProfile.path});
+          memories:copy(demoMemories),picture_profiles:[],path:demoProfile.path});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {

@@ -251,6 +251,28 @@ window.mountSonyScreen = function (host, api) {
     mainPage = 0;
   const l = (en, zh) => (language === "zh" ? zh : en);
   const title = (pair) => pair[language === "zh" ? 1 : 0];
+  const dial = window.mountSonyModeDial({
+    l,
+    medium: () => mode,
+    menu: api.menu,
+    value: api.value,
+    changed: openDial
+  });
+  const shootModeItem = { name: ["Shoot Mode", "照相模式"], shootMode: true };
+  function memoryPanel() {
+    const mr = dial.memory();
+    const label = dial.name(mr.slot);
+    return { name: [label, label], memoryPreview: true };
+  }
+  function openDial(position, focus = false) {
+    stack = position === "menu" ? [shootModeItem] : dial.memory() ? [memoryPanel()] : [];
+    render(focus);
+  }
+  function readSetting(name) {
+    const mr = dial.memory();
+    if (!mr || /^(Still|Movie) MR\d+ title$/.test(name)) return api.value(name);
+    return mr.fields.find(([field]) => field === name)?.[1];
+  }
   const unidentified = (val) => /^(Untested combination \(|USB value .*menu label unverified)/.test(val);
   const value = (val) => {
     if (unidentified(val)) return l("Unidentified value", "待解读");
@@ -339,6 +361,9 @@ window.mountSonyScreen = function (host, api) {
     return { name: label || [name, controlName(name)], control: name };
   }
   function children(item) {
+    if (item.memoryPreview) {
+      return (dial.memory()?.fields || []).map(([n, v]) => ({ name: [n, controlName(n)], reading: v }));
+    }
     if (item.children) return item.children;
     if (item.control || item.note) return [];
     const out = [];
@@ -367,9 +392,10 @@ window.mountSonyScreen = function (host, api) {
           )
             out.push(setting(c.name));
       } else if (id === "@looks") {
-        const style = api.value("Creative Look")?.split(" ")[0];
+        const style = readSetting("Creative Look")?.split(" ")[0];
         for (const c of api.controls()) if (c.name.startsWith(style + " · ")) out.push(setting(c.name));
       } else if (id === "@picture") {
+        if (dial.memory()) continue;
         for (const [, v] of api.menu()?.picture_profiles || [])
           for (const line of v.split("\n")) {
             const [n, ...rest] = line.split(" · ");
@@ -380,8 +406,10 @@ window.mountSonyScreen = function (host, api) {
     return out;
   }
   function state(item) {
+    if (item.shootMode) return dial.viaMenu() ? "edit" : "read";
     if (item.reading !== undefined) return "read";
     if (item.control) {
+      if (dial.memory()) return readSetting(item.control) === undefined ? "gap" : "read";
       const c = api.control(item.control);
       return !c || unidentified(c.value) ? "gap" : c.choices.length || c.range || c.text_limit ? "edit" : "read";
     }
@@ -407,10 +435,16 @@ window.mountSonyScreen = function (host, api) {
     return item.camera ? "camera" : "gap";
   }
   function display(item) {
+    if (item.shootMode)
+      return dial.memory()
+        ? dial.name(dial.code())
+        : dial.code() === "flexible"
+          ? dial.name("flexible")
+          : dial.code();
     if (item.reading !== undefined) return item.reading || "—";
-    if (item.control) return api.value(item.control) || "—";
-    const first = item.controls?.find((k) => !k.startsWith("@") && api.control(k));
-    if (first) return api.value(first) || "—";
+    if (item.control) return readSetting(item.control) || "—";
+    const first = item.controls?.find((k) => !k.startsWith("@") && readSetting(k) !== undefined);
+    if (first) return readSetting(first) || "—";
     if (item.children || item.controls?.some((k) => k.startsWith("@"))) return "›";
     return item.camera ? l("Camera only", "机身操作") : l("Unmapped", "待解读");
   }
@@ -459,7 +493,18 @@ window.mountSonyScreen = function (host, api) {
   }
   function editView(item) {
     const c = api.control(item.control);
-    const old = api.value(item.control);
+    const old = readSetting(item.control);
+    if (dial.memory()) {
+      return (
+        '<div class="sony-notice"><strong>' +
+        tr(old || "—") +
+        "</strong><p>" +
+        (old === undefined
+          ? l("No decoded value for this memory.", "此记忆位的这项设置尚未解读。")
+          : l("Read-only in memory preview.", "在记忆位预览中仅供查看。")) +
+        "</p></div>"
+      );
+    }
     if (!c || state(item) !== "edit")
       return (
         '<div class="sony-notice"><strong>' +
@@ -570,15 +615,61 @@ window.mountSonyScreen = function (host, api) {
       ["SteadyShot", "防抖"]
     ]
   ];
+  function exposureReading(tile) {
+    const mr = dial.memory();
+    if (mr) {
+      const saved = mr.fields.find(([n]) => n === "Saved exposure")?.[1] || "";
+      return saved.split(" · ").find((v) => (tile === "Aperture" ? /^F\d/.test(v) : / s$/.test(v))) || "—";
+    }
+    const selected = dial.code();
+    if (selected === "flexible") return "—";
+    const manual = selected === "M" || (tile === "Aperture" ? selected === "A" : selected === "S");
+    return manual ? "Manual" : "Auto";
+  }
+  function modeMenu() {
+    if (!dial.viaMenu()) {
+      return (
+        '<div class="sony-notice"><strong>' +
+        esc(dial.name(dial.code())) +
+        "</strong><p>" +
+        l("Turn the mode dial to ✱ to choose here.", "将模式转盘拨至 ✱，即可在此选择。") +
+        "</p></div>"
+      );
+    }
+    return (
+      '<div class="sony-list sony-choices">' +
+      dial
+        .options()
+        .map((code, i) => {
+          const label = dial.name(code);
+          const prefix = ["AUTO", "P", "A", "S", "M"].includes(code) ? code + " · " : "";
+          return (
+            '<button type="button" class="sony-row" data-area="shootmode" data-index="' +
+            i +
+            '" aria-pressed="' +
+            (code === dial.code()) +
+            '"><span>' +
+            esc(prefix + label) +
+            "</span><b>" +
+            (code === dial.code() ? "✓" : "") +
+            "</b></button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
   function home() {
     const data = mode === "still" ? stillMain : movieMain[mainPage];
     menuRows = data.map(([en, zh, key], i) => {
+      if (en === "Shoot Mode") return shootModeItem;
+      if (en === "Aperture" || en === "Shutter speed") return { name: [en, zh], reading: exposureReading(en) };
       if (mode === "sq" && mainPage === 0 && i === 0) key = "S&Q recording frame rate for XAVC S HD";
       if (
         !key &&
         en === "Record Setting" &&
-        api.value("Movie file format") === "XAVC S HD" &&
-        api.value("Recording frame rate") === "60p"
+        readSetting("Movie file format") === "XAVC S HD" &&
+        readSetting("Recording frame rate") === "60p"
       )
         key = "Record setting for XAVC S HD at 60p";
       return key
@@ -595,7 +686,7 @@ window.mountSonyScreen = function (host, api) {
             '"><small>' +
             esc(title(item.name)) +
             "</small><strong>" +
-            tr(item.control ? display(item) : "—") +
+            tr(item.control || item.shootMode || item.reading !== undefined ? display(item) : "—") +
             "</strong></button>"
         )
         .join("") +
@@ -660,6 +751,7 @@ window.mountSonyScreen = function (host, api) {
   }
   let lastScrollContext = {};
   function render(focus = false, returnTo = null) {
+    dial.render();
     const prev = {};
     host.querySelectorAll("[data-scroll]").forEach((el) => {
       prev[el.dataset.scroll] = el.scrollTop;
@@ -671,7 +763,7 @@ window.mountSonyScreen = function (host, api) {
     const scrollContext = {
       groups: mode + "/" + tab,
       items: mode + "/" + tab + "/" + group,
-      entry: JSON.stringify([mode, tab, group, stack.map((n) => n.name)])
+      entry: JSON.stringify([mode, dial.code(), tab, group, stack.map((n) => n.name)])
     };
     const focused = document.activeElement;
     const keepFocus = !focus && host.contains(focused) && lastScrollContext.entry === scrollContext.entry;
@@ -710,22 +802,26 @@ window.mountSonyScreen = function (host, api) {
       const kids = children(node);
       content =
         '<div class="sony-detail">' +
-        (node.control
-          ? editView(node)
-          : kids.length
-            ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
-            : '<div class="sony-notice">' +
-              (node.reading !== undefined
-                ? "<strong>" + tr(node.reading) + "</strong>"
-                : node.note
-                  ? esc(title(node.note))
-                  : node.camera
-                    ? l("This operation is performed on the camera.", "此操作需在机身上执行。")
-                    : l(
-                        "This menu item has no identified value in this profile.",
-                        "这项菜单在此配置中的数值尚未解读。"
-                      )) +
-              "</div>") +
+        (node.shootMode
+          ? modeMenu()
+          : node.control
+            ? editView(node)
+            : kids.length
+              ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
+              : '<div class="sony-notice">' +
+                (node.reading !== undefined
+                  ? "<strong>" + tr(node.reading) + "</strong>"
+                  : node.memoryPreview
+                    ? l("No shooting values have been decoded for this memory.", "此记忆位尚无已解读的拍摄参数。")
+                    : node.note
+                      ? esc(title(node.note))
+                      : node.camera
+                        ? l("This operation is performed on the camera.", "此操作需在机身上执行。")
+                        : l(
+                            "This menu item has no identified value in this profile.",
+                            "这项菜单在此配置中的数值尚未解读。"
+                          )) +
+                "</div>") +
         "</div>";
     } else if (lookup) {
       content = search();
@@ -773,6 +869,8 @@ window.mountSonyScreen = function (host, api) {
         { still: "STILL", movie: "MOVIE", sq: "S&Q" }[mode],
         { still: "静止影像", movie: "动态影像", sq: "S&Q" }[mode]
       ) +
+      " · " +
+      esc(dial.code() === "flexible" ? dial.name("flexible") : dial.code()) +
       "</span>" +
       (tab === "home" && mode !== "still" && !node
         ? '<button type="button" data-cmd="page">◂ ' + l("Page", "翻页") + " ▸</button>"
@@ -788,7 +886,9 @@ window.mountSonyScreen = function (host, api) {
     if (returnTo?.returnArea) {
       focusAt(returnTo.returnArea, returnTo.returnIndex);
     } else if (focus) {
-      if (node?.control) {
+      if (node?.shootMode && dial.viaMenu()) {
+        host.querySelector('[data-area="shootmode"][aria-pressed="true"]')?.focus();
+      } else if (node?.control) {
         const choice =
           host.querySelector('[data-area="choice"][aria-pressed="true"]') ||
           host.querySelector('.sony-input input,[data-area="choice"]');
@@ -819,7 +919,7 @@ window.mountSonyScreen = function (host, api) {
   }
   function choose(v) {
     const selected = stack.at(-1);
-    if (!selected?.control) return;
+    if (!selected?.control || dial.memory()) return;
     if (api.set(selected.control, v)) {
       stack.pop();
       render(true, selected);
@@ -846,6 +946,15 @@ window.mountSonyScreen = function (host, api) {
       case "choice":
         choose(actions[i]);
         break;
+      case "shootmode": {
+        if (!dial.selectMenu(dial.options()[i])) break;
+        const previous = stack.pop();
+        if (dial.memory()) {
+          stack.push(previous, { ...memoryPanel(), returnArea: "shootmode", returnIndex: i });
+          render(true);
+        } else render(true, previous);
+        break;
+      }
       case "result": {
         const h = searchRows[i];
         tab = h.id;
@@ -925,13 +1034,13 @@ window.mountSonyScreen = function (host, api) {
   });
   document.querySelector(".emu-dial").addEventListener("click", (e) => {
     if (!e.target.dataset.mode) return;
+    const choosing = stack.at(-1)?.shootMode;
     mode = e.target.dataset.mode;
     stack = [];
     group = 0;
     mainPage = 0;
-    document
-      .querySelectorAll(".emu-dial button")
-      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    if (choosing && dial.viaMenu()) stack = [shootModeItem];
+    else if (dial.memory()) stack = [memoryPanel()];
     render();
   });
   return {
@@ -939,7 +1048,7 @@ window.mountSonyScreen = function (host, api) {
     controlName,
     settingValue,
     reset() {
-      stack = [];
+      stack = dial.memory() ? [memoryPanel()] : [];
       render();
     }
   };

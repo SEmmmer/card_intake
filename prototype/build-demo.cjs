@@ -24,7 +24,7 @@ function build() {
   return '<!DOCTYPE html>\n' + notice +
     page.slice('<!DOCTYPE html>\n'.length, at).replace('<title>Card Intake</title>', '<title>Card Intake demo</title>')
       .replace('<link rel="stylesheet" href="sony-emulator.css">', () => '<style>\n' + read(path.join(ROOT, 'ui/sony-emulator.css')) + '</style>')
-      .replace(/<script src="(sony-menu|sony-screen|sony-emulator|profile-page)\.js"><\/script>/g, (_, name) =>
+      .replace(/<script src="(sony-menu|sony-mode-dial|sony-screen|sony-emulator|profile-page)\.js"><\/script>/g, (_, name) =>
         '<script>\n' + read(path.join(ROOT, 'ui', name + '.js')).trimEnd() + '\n</script>') +
     '\n<script>\n' + backend + '\n</script>' + page.slice(at);
 }

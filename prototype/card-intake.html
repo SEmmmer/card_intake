@@ -570,33 +570,206 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   font-size: 13px;
   color: var(--muted);
 }
+.emu-camera {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  grid-template-areas: "lcd dials";
+  align-items: start;
+  gap: 12px;
+  max-width: 1200px;
+  margin-bottom: 20px;
+}
+.emu-top-plate {
+  grid-area: dials;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px;
+  color-scheme: dark;
+  color: #f1f1ef;
+  background: linear-gradient(145deg, #303135, #202124 68%, #292a2c);
+  border: 1px solid #17181a;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px #ffffff20,
+    0 2px 5px #0002;
+}
+.emu-top-plate h3 {
+  margin: 0;
+  justify-self: start;
+  font: 600 13px var(--font-body, sans-serif);
+  color: #dadad8;
+}
+.emu-wheel-mount {
+  --wheel-size: 148px;
+  position: relative;
+  padding: 3px 12px;
+  display: grid;
+  place-items: center;
+}
+.emu-wheel-mount::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(50% - 2px);
+  width: 9px;
+  height: 4px;
+  border-radius: 1px;
+  background: #f4f1e9;
+}
+#emu-mode-wheel {
+  position: relative;
+  width: var(--wheel-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #141516;
+  box-shadow:
+    0 3px 0 1px #151617,
+    0 6px 7px #0008,
+    0 0 0 1px #44464a;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.emu-wheel-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    #414245 0deg 2deg,
+    #202123 2.4deg 4.6deg,
+    #707174 5deg 5.7deg,
+    #303133 6deg 7.5deg
+  );
+  transform: rotate(var(--dial-angle, -90deg));
+  transition: transform 170ms ease-out;
+}
+.emu-wheel-face::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 35% 22%, #38393b, #252628 56%, #171819 96%);
+  box-shadow:
+    inset 0 0 0 1px #626366,
+    inset 0 0 0 3px #252628;
+}
+.emu-wheel-face button {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 29%;
+  height: 22%;
+  transform: translate(-50%, -50%) rotate(var(--mark-angle)) translateX(calc(var(--wheel-size) * -0.324));
+  border: 0;
+  border-radius: 5px;
+  padding: 0;
+  color: #f7f7f2;
+  background: transparent;
+  font: 700 19px var(--font-body, sans-serif);
+  cursor: inherit;
+}
+.emu-wheel-face button:hover {
+  background: #ffffff14;
+}
+.emu-wheel-face button:focus-visible,
+#emu-dial-action:focus-visible,
+.emu-dial button:focus-visible {
+  outline: 2px solid #ffab6b;
+  outline-offset: -2px;
+}
+.emu-wheel-face [data-detent="AUTO"] span {
+  background: #72ad8c;
+  color: #111c16;
+  border-radius: 2px;
+  font: 800 11px/1.5 var(--font-body, sans-serif);
+  padding: 0 2px;
+  box-shadow: 0 1px #161a17;
+}
+.emu-wheel-face [data-detent="menu"] {
+  font-size: 22px;
+}
+.emu-wheel-lock {
+  position: absolute;
+  inset: 36%;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 2px solid #141516;
+  background: linear-gradient(145deg, #46474a, #28292b 65%);
+  box-shadow:
+    inset 0 1px 1px #8d8e8f70,
+    0 1px 1px #656668;
+}
+#emu-mode-wheel.is-pressed .emu-wheel-lock {
+  transform: scale(0.94);
+  box-shadow:
+    inset 0 2px 4px #0c0c0dae,
+    0 1px #666768;
+}
+#emu-mode-wheel.is-turning,
+.is-turning button {
+  cursor: grabbing;
+}
+.is-turning .emu-wheel-face {
+  transition: none;
+}
+.emu-dial-info {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+#emu-dial-setting {
+  text-align: center;
+  overflow-wrap: anywhere;
+  font: 600 14px var(--font-body, sans-serif);
+}
+#emu-dial-action {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #f6bf95;
+  font: 500 13px var(--font-body, sans-serif);
+  cursor: pointer;
+}
+#emu-dial-action::after {
+  content: " ›";
+}
 .emu-dial {
   display: inline-flex;
-  background: var(--sunken);
-  border: 1px solid var(--line);
+  margin-top: 6px;
   padding: 2px;
+  border: 1px solid #48494b;
   border-radius: 6px;
+  background: #151617;
 }
 .emu-dial button {
   font: 600 13px var(--font-body, sans-serif);
   border: 0;
   border-radius: 4px;
-  padding: 5px 11px;
-  color: var(--muted);
+  padding: 5px 9px;
+  color: #c3c4c6;
   background: transparent;
   cursor: pointer;
 }
 .emu-dial [aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--bg);
+  background: #44464a;
+  color: #fff;
+  box-shadow: inset 0 -2px #e5945a;
 }
 .sony-screen {
+  grid-area: lcd;
+  min-width: 0;
   --category: #c4294c;
   --select: #ca4c13;
   --lcdtext: #f7f7f5;
   --lcdmuted: #a9aeb7;
   color-scheme: dark;
-  margin: 0 auto 20px 0;
+  margin: 0;
   width: 100%;
   max-width: 980px;
   box-sizing: border-box;
@@ -900,6 +1073,51 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 #emu-file-path {
   overflow-wrap: anywhere;
 }
+@media (prefers-reduced-motion: reduce) {
+  .emu-wheel-face {
+    transition: none;
+  }
+}
+@media (max-width: 820px) {
+  .emu-camera {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "dials" "lcd";
+  }
+  .emu-top-plate {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    justify-content: start;
+    align-items: center;
+    column-gap: 18px;
+    row-gap: 3px;
+    padding: 10px 14px;
+  }
+  .emu-wheel-mount {
+    --wheel-size: 108px;
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+  .emu-top-plate h3 {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+  }
+  .emu-dial-info {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    justify-items: start;
+  }
+  #emu-dial-setting {
+    text-align: left;
+  }
+  .emu-wheel-face button {
+    font-size: 16px;
+  }
+  .emu-wheel-face [data-detent="AUTO"] span {
+    font-size: 9px;
+  }
+}
 @media (max-width: 620px) {
   .emu-tools {
     gap: 8px;
@@ -1125,13 +1343,28 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
         <p id="emu-state" role="status" class="muted"></p>
         <div id="emu-menu-panel" role="tabpanel" aria-labelledby="emu-menu-tab">
           <div class="emu-tools">
-            <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
-              <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
-            </div>
             <input type="search" id="emu-search" aria-label="Search camera menu" placeholder="Search menu">
             <label><input type="checkbox" id="emu-gaps"> Mapping gaps</label>
           </div>
-          <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+          <div class="emu-camera">
+            <aside class="emu-top-plate" aria-labelledby="emu-wheel-label">
+              <h3 id="emu-wheel-label">模式转盘</h3>
+              <div class="emu-wheel-mount">
+                <div id="emu-mode-wheel" role="radiogroup" aria-labelledby="emu-wheel-label">
+                  <div class="emu-wheel-face"></div>
+                  <span class="emu-wheel-lock" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="emu-dial-info">
+                <output id="emu-dial-setting" aria-live="polite"></output>
+                <button type="button" id="emu-dial-action" hidden></button>
+                <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
+                  <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
+                </div>
+              </div>
+            </aside>
+            <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+          </div>
         </div>
         <div id="emu-diff-panel" role="tabpanel" aria-labelledby="emu-diff-tab" hidden>
           <div class="prof-card emu-review">
@@ -1227,7 +1460,7 @@ window.sonyMenuCatalog = [
       {"name": ["Camera Set. Memory", "拍摄设置存储"], "mode": "both", "controls": ["@memories"]},
       {"name": ["Change Title", "标题变更"], "mode": "both", "controls": ["@titles"]},
       {"name": ["Automatic Update", "自动更新"], "mode": "both"},
-      {"name": ["Shoot Mode", "照相模式"], "mode": "both"},
+      {"name": ["Shoot Mode", "照相模式"], "mode": "both", "shootMode": true},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "still"},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
@@ -1640,6 +1873,192 @@ window.sonyMenuCatalog = [
 ];
 </script>
 <script>
+// The upper wheel turns past a fixed index on the left. Its position is local to the emulator.
+window.mountSonyModeDial = function (api) {
+  "use strict";
+  const wheel = document.getElementById("emu-mode-wheel");
+  const face = wheel.querySelector(".emu-wheel-face");
+  const readout = document.getElementById("emu-dial-setting");
+  const action = document.getElementById("emu-dial-action");
+  const lower = document.querySelector(".emu-dial");
+  const stops = ["AUTO", "P", "A", "S", "M", "1", "2", "menu"];
+  const labels = {
+    AUTO: ["Intelligent Auto", "智能自动"],
+    P: ["Program Auto", "程序自动"],
+    A: ["Aperture Priority", "光圈优先"],
+    S: ["Shutter Priority", "快门优先"],
+    M: ["Manual Exposure", "手动曝光"],
+    menu: ["Select from menu", "从菜单选择"],
+    flexible: ["Flexible Exposure", "灵活曝光"]
+  };
+  const memoryCodes = Array.from({ length: 10 }, (_, i) => "MR" + (i + 1));
+  const menuSelection = { still: "A", movie: "A", sq: "A" };
+  const step = 360 / stops.length;
+  let position = "A",
+    rotation = -stops.indexOf(position) * step,
+    gesture = null,
+    suppressClick = false;
+
+  function code() {
+    if (position === "menu") return menuSelection[api.medium()];
+    return position === "1" || position === "2" ? "MR" + position : position;
+  }
+  function memory(slot = code()) {
+    if (!memoryCodes.includes(slot)) return null;
+    const kind = { still: "Still", movie: "Movie" }[api.medium()];
+    const key = kind + " " + slot;
+    const record = kind && api.menu()?.memories?.find((m) => m.name === key || m.name.startsWith(key + " · "));
+    const title = kind ? (api.value(key + " title") ?? record?.name.slice(key.length + 3)) : "";
+    return { slot, title: title || "", fields: record?.fields || [] };
+  }
+  function name(value) {
+    const mr = memory(value);
+    if (mr) return mr.title ? mr.slot + " · " + mr.title : mr.slot;
+    return api.l(...labels[value]);
+  }
+  function options() {
+    const regular = stops.slice(0, 5);
+    if (api.medium() === "movie") regular.push("flexible");
+    return [...regular, ...memoryCodes];
+  }
+  function selectMenu(value) {
+    if (position !== "menu" || !options().includes(value)) return false;
+    menuSelection[api.medium()] = value;
+    return true;
+  }
+  const buttons = stops.map((stop, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "radio");
+    b.dataset.detent = stop;
+    b.style.setProperty("--mark-angle", i * step + "deg");
+    const label = document.createElement("span");
+    label.textContent = stop === "menu" ? "✱" : stop;
+    b.append(label);
+    face.append(b);
+    return b;
+  });
+  function render() {
+    const selected = code();
+    document.getElementById("emu-wheel-label").textContent = api.l("Mode dial", "模式转盘");
+    if (!gesture) face.style.setProperty("--dial-angle", rotation + "deg");
+    for (const b of buttons) {
+      const stop = b.dataset.detent;
+      const detail = stop === "1" || stop === "2" ? name("MR" + stop) : name(stop);
+      const title = (stop === "menu" ? "✱" : stop) + " · " + detail;
+      b.setAttribute("aria-label", title);
+      b.title = title;
+      b.tabIndex = stop === position ? 0 : -1;
+      b.setAttribute("aria-checked", String(stop === position));
+    }
+    const recalled = memoryCodes.includes(selected);
+    const text = recalled || selected === "flexible" ? name(selected) : selected + " · " + name(selected);
+    if (readout.textContent !== text) readout.textContent = text;
+    action.hidden = position !== "menu" && !recalled;
+    action.textContent =
+      position === "menu" ? api.l("Choose shoot mode", "选择照相模式") : api.l("View memory", "查看记忆位");
+    lower.setAttribute("aria-label", api.l("Still, Movie and S&Q dial", "静止影像、动态影像和 S&Q 旋钮"));
+    for (const button of lower.querySelectorAll("[data-mode]")) {
+      const medium = button.dataset.mode;
+      button.setAttribute("aria-pressed", String(medium === api.medium()));
+      button.textContent =
+        medium === "still" ? api.l("Still", "照片") : medium === "movie" ? api.l("Movie", "视频") : "S&Q";
+    }
+  }
+  const wrapped = (i) => ((i % stops.length) + stops.length) % stops.length;
+  function turn(index, angle) {
+    const next = wrapped(index);
+    const delta = wrapped(next - stops.indexOf(position) + stops.length / 2) - stops.length / 2;
+    rotation = angle ?? rotation - delta * step;
+    position = stops[next];
+    buttons[next].focus({ preventScroll: true });
+    api.changed(position);
+  }
+  function angleAt(e, box) {
+    return (
+      (Math.atan2(e.clientY - box.top - box.height / 2, e.clientX - box.left - box.width / 2) * 180) / Math.PI
+    );
+  }
+  function nearLock(e, box) {
+    return (
+      Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2) < box.width * 0.16
+    );
+  }
+  wheel.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || e.isPrimary === false || gesture) return;
+    suppressClick = false;
+    const box = wheel.getBoundingClientRect();
+    gesture = {
+      id: e.pointerId,
+      box,
+      previous: nearLock(e, box) ? null : angleAt(e, box),
+      delta: 0,
+      dragged: false
+    };
+    wheel.classList.add("is-pressed");
+    e.target.setPointerCapture?.(e.pointerId);
+  });
+  wheel.addEventListener("pointermove", (e) => {
+    if (!gesture || e.pointerId !== gesture.id) return;
+    if (nearLock(e, gesture.box)) {
+      gesture.previous = null;
+      return;
+    }
+    const angle = angleAt(e, gesture.box);
+    if (gesture.previous !== null) gesture.delta += ((angle - gesture.previous + 540) % 360) - 180;
+    gesture.previous = angle;
+    if (Math.abs(gesture.delta) >= 7) gesture.dragged = true;
+    if (!gesture.dragged) return;
+    wheel.classList.add("is-turning");
+    face.style.setProperty("--dial-angle", rotation + gesture.delta + "deg");
+  });
+  function release(e) {
+    if (!gesture || e.pointerId !== gesture.id) return;
+    const { delta, dragged } = gesture;
+    gesture = null;
+    wheel.classList.remove("is-turning", "is-pressed");
+    if (dragged) {
+      suppressClick = true;
+      if (e.type === "pointerup") {
+        const steps = Math.round(delta / step);
+        if (steps) {
+          turn(stops.indexOf(position) - steps, rotation + steps * step);
+          return;
+        }
+      }
+    }
+    face.style.setProperty("--dial-angle", rotation + "deg");
+  }
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) wheel.addEventListener(type, release);
+  wheel.addEventListener("click", (e) => {
+    if (suppressClick && e.detail) {
+      suppressClick = false;
+      return;
+    }
+    const button = e.target.closest("[data-detent]");
+    if (button) turn(stops.indexOf(button.dataset.detent));
+  });
+  wheel.addEventListener("keydown", (e) => {
+    if (gesture) return;
+    const i = stops.indexOf(position);
+    const next = {
+      ArrowLeft: i - 1,
+      ArrowUp: i - 1,
+      ArrowRight: i + 1,
+      ArrowDown: i + 1,
+      Home: 0,
+      End: stops.length - 1
+    }[e.key];
+    if (next === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    turn(next);
+  });
+  action.addEventListener("click", () => api.changed(position, true));
+  render();
+  return { render, code, name, options, selectMenu, memory, viaMenu: () => position === "menu" };
+};
+</script>
+<script>
 /* The offline LCD follows the α7R VI tab → group → item → value navigation. */
 window.mountSonyScreen = function (host, api) {
   "use strict";
@@ -1893,6 +2312,28 @@ window.mountSonyScreen = function (host, api) {
     mainPage = 0;
   const l = (en, zh) => (language === "zh" ? zh : en);
   const title = (pair) => pair[language === "zh" ? 1 : 0];
+  const dial = window.mountSonyModeDial({
+    l,
+    medium: () => mode,
+    menu: api.menu,
+    value: api.value,
+    changed: openDial
+  });
+  const shootModeItem = { name: ["Shoot Mode", "照相模式"], shootMode: true };
+  function memoryPanel() {
+    const mr = dial.memory();
+    const label = dial.name(mr.slot);
+    return { name: [label, label], memoryPreview: true };
+  }
+  function openDial(position, focus = false) {
+    stack = position === "menu" ? [shootModeItem] : dial.memory() ? [memoryPanel()] : [];
+    render(focus);
+  }
+  function readSetting(name) {
+    const mr = dial.memory();
+    if (!mr || /^(Still|Movie) MR\d+ title$/.test(name)) return api.value(name);
+    return mr.fields.find(([field]) => field === name)?.[1];
+  }
   const unidentified = (val) => /^(Untested combination \(|USB value .*menu label unverified)/.test(val);
   const value = (val) => {
     if (unidentified(val)) return l("Unidentified value", "待解读");
@@ -1981,6 +2422,9 @@ window.mountSonyScreen = function (host, api) {
     return { name: label || [name, controlName(name)], control: name };
   }
   function children(item) {
+    if (item.memoryPreview) {
+      return (dial.memory()?.fields || []).map(([n, v]) => ({ name: [n, controlName(n)], reading: v }));
+    }
     if (item.children) return item.children;
     if (item.control || item.note) return [];
     const out = [];
@@ -2009,9 +2453,10 @@ window.mountSonyScreen = function (host, api) {
           )
             out.push(setting(c.name));
       } else if (id === "@looks") {
-        const style = api.value("Creative Look")?.split(" ")[0];
+        const style = readSetting("Creative Look")?.split(" ")[0];
         for (const c of api.controls()) if (c.name.startsWith(style + " · ")) out.push(setting(c.name));
       } else if (id === "@picture") {
+        if (dial.memory()) continue;
         for (const [, v] of api.menu()?.picture_profiles || [])
           for (const line of v.split("\n")) {
             const [n, ...rest] = line.split(" · ");
@@ -2022,8 +2467,10 @@ window.mountSonyScreen = function (host, api) {
     return out;
   }
   function state(item) {
+    if (item.shootMode) return dial.viaMenu() ? "edit" : "read";
     if (item.reading !== undefined) return "read";
     if (item.control) {
+      if (dial.memory()) return readSetting(item.control) === undefined ? "gap" : "read";
       const c = api.control(item.control);
       return !c || unidentified(c.value) ? "gap" : c.choices.length || c.range || c.text_limit ? "edit" : "read";
     }
@@ -2049,10 +2496,16 @@ window.mountSonyScreen = function (host, api) {
     return item.camera ? "camera" : "gap";
   }
   function display(item) {
+    if (item.shootMode)
+      return dial.memory()
+        ? dial.name(dial.code())
+        : dial.code() === "flexible"
+          ? dial.name("flexible")
+          : dial.code();
     if (item.reading !== undefined) return item.reading || "—";
-    if (item.control) return api.value(item.control) || "—";
-    const first = item.controls?.find((k) => !k.startsWith("@") && api.control(k));
-    if (first) return api.value(first) || "—";
+    if (item.control) return readSetting(item.control) || "—";
+    const first = item.controls?.find((k) => !k.startsWith("@") && readSetting(k) !== undefined);
+    if (first) return readSetting(first) || "—";
     if (item.children || item.controls?.some((k) => k.startsWith("@"))) return "›";
     return item.camera ? l("Camera only", "机身操作") : l("Unmapped", "待解读");
   }
@@ -2101,7 +2554,18 @@ window.mountSonyScreen = function (host, api) {
   }
   function editView(item) {
     const c = api.control(item.control);
-    const old = api.value(item.control);
+    const old = readSetting(item.control);
+    if (dial.memory()) {
+      return (
+        '<div class="sony-notice"><strong>' +
+        tr(old || "—") +
+        "</strong><p>" +
+        (old === undefined
+          ? l("No decoded value for this memory.", "此记忆位的这项设置尚未解读。")
+          : l("Read-only in memory preview.", "在记忆位预览中仅供查看。")) +
+        "</p></div>"
+      );
+    }
     if (!c || state(item) !== "edit")
       return (
         '<div class="sony-notice"><strong>' +
@@ -2212,15 +2676,61 @@ window.mountSonyScreen = function (host, api) {
       ["SteadyShot", "防抖"]
     ]
   ];
+  function exposureReading(tile) {
+    const mr = dial.memory();
+    if (mr) {
+      const saved = mr.fields.find(([n]) => n === "Saved exposure")?.[1] || "";
+      return saved.split(" · ").find((v) => (tile === "Aperture" ? /^F\d/.test(v) : / s$/.test(v))) || "—";
+    }
+    const selected = dial.code();
+    if (selected === "flexible") return "—";
+    const manual = selected === "M" || (tile === "Aperture" ? selected === "A" : selected === "S");
+    return manual ? "Manual" : "Auto";
+  }
+  function modeMenu() {
+    if (!dial.viaMenu()) {
+      return (
+        '<div class="sony-notice"><strong>' +
+        esc(dial.name(dial.code())) +
+        "</strong><p>" +
+        l("Turn the mode dial to ✱ to choose here.", "将模式转盘拨至 ✱，即可在此选择。") +
+        "</p></div>"
+      );
+    }
+    return (
+      '<div class="sony-list sony-choices">' +
+      dial
+        .options()
+        .map((code, i) => {
+          const label = dial.name(code);
+          const prefix = ["AUTO", "P", "A", "S", "M"].includes(code) ? code + " · " : "";
+          return (
+            '<button type="button" class="sony-row" data-area="shootmode" data-index="' +
+            i +
+            '" aria-pressed="' +
+            (code === dial.code()) +
+            '"><span>' +
+            esc(prefix + label) +
+            "</span><b>" +
+            (code === dial.code() ? "✓" : "") +
+            "</b></button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
   function home() {
     const data = mode === "still" ? stillMain : movieMain[mainPage];
     menuRows = data.map(([en, zh, key], i) => {
+      if (en === "Shoot Mode") return shootModeItem;
+      if (en === "Aperture" || en === "Shutter speed") return { name: [en, zh], reading: exposureReading(en) };
       if (mode === "sq" && mainPage === 0 && i === 0) key = "S&Q recording frame rate for XAVC S HD";
       if (
         !key &&
         en === "Record Setting" &&
-        api.value("Movie file format") === "XAVC S HD" &&
-        api.value("Recording frame rate") === "60p"
+        readSetting("Movie file format") === "XAVC S HD" &&
+        readSetting("Recording frame rate") === "60p"
       )
         key = "Record setting for XAVC S HD at 60p";
       return key
@@ -2237,7 +2747,7 @@ window.mountSonyScreen = function (host, api) {
             '"><small>' +
             esc(title(item.name)) +
             "</small><strong>" +
-            tr(item.control ? display(item) : "—") +
+            tr(item.control || item.shootMode || item.reading !== undefined ? display(item) : "—") +
             "</strong></button>"
         )
         .join("") +
@@ -2302,6 +2812,7 @@ window.mountSonyScreen = function (host, api) {
   }
   let lastScrollContext = {};
   function render(focus = false, returnTo = null) {
+    dial.render();
     const prev = {};
     host.querySelectorAll("[data-scroll]").forEach((el) => {
       prev[el.dataset.scroll] = el.scrollTop;
@@ -2313,7 +2824,7 @@ window.mountSonyScreen = function (host, api) {
     const scrollContext = {
       groups: mode + "/" + tab,
       items: mode + "/" + tab + "/" + group,
-      entry: JSON.stringify([mode, tab, group, stack.map((n) => n.name)])
+      entry: JSON.stringify([mode, dial.code(), tab, group, stack.map((n) => n.name)])
     };
     const focused = document.activeElement;
     const keepFocus = !focus && host.contains(focused) && lastScrollContext.entry === scrollContext.entry;
@@ -2352,22 +2863,26 @@ window.mountSonyScreen = function (host, api) {
       const kids = children(node);
       content =
         '<div class="sony-detail">' +
-        (node.control
-          ? editView(node)
-          : kids.length
-            ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
-            : '<div class="sony-notice">' +
-              (node.reading !== undefined
-                ? "<strong>" + tr(node.reading) + "</strong>"
-                : node.note
-                  ? esc(title(node.note))
-                  : node.camera
-                    ? l("This operation is performed on the camera.", "此操作需在机身上执行。")
-                    : l(
-                        "This menu item has no identified value in this profile.",
-                        "这项菜单在此配置中的数值尚未解读。"
-                      )) +
-              "</div>") +
+        (node.shootMode
+          ? modeMenu()
+          : node.control
+            ? editView(node)
+            : kids.length
+              ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
+              : '<div class="sony-notice">' +
+                (node.reading !== undefined
+                  ? "<strong>" + tr(node.reading) + "</strong>"
+                  : node.memoryPreview
+                    ? l("No shooting values have been decoded for this memory.", "此记忆位尚无已解读的拍摄参数。")
+                    : node.note
+                      ? esc(title(node.note))
+                      : node.camera
+                        ? l("This operation is performed on the camera.", "此操作需在机身上执行。")
+                        : l(
+                            "This menu item has no identified value in this profile.",
+                            "这项菜单在此配置中的数值尚未解读。"
+                          )) +
+                "</div>") +
         "</div>";
     } else if (lookup) {
       content = search();
@@ -2415,6 +2930,8 @@ window.mountSonyScreen = function (host, api) {
         { still: "STILL", movie: "MOVIE", sq: "S&Q" }[mode],
         { still: "静止影像", movie: "动态影像", sq: "S&Q" }[mode]
       ) +
+      " · " +
+      esc(dial.code() === "flexible" ? dial.name("flexible") : dial.code()) +
       "</span>" +
       (tab === "home" && mode !== "still" && !node
         ? '<button type="button" data-cmd="page">◂ ' + l("Page", "翻页") + " ▸</button>"
@@ -2430,7 +2947,9 @@ window.mountSonyScreen = function (host, api) {
     if (returnTo?.returnArea) {
       focusAt(returnTo.returnArea, returnTo.returnIndex);
     } else if (focus) {
-      if (node?.control) {
+      if (node?.shootMode && dial.viaMenu()) {
+        host.querySelector('[data-area="shootmode"][aria-pressed="true"]')?.focus();
+      } else if (node?.control) {
         const choice =
           host.querySelector('[data-area="choice"][aria-pressed="true"]') ||
           host.querySelector('.sony-input input,[data-area="choice"]');
@@ -2461,7 +2980,7 @@ window.mountSonyScreen = function (host, api) {
   }
   function choose(v) {
     const selected = stack.at(-1);
-    if (!selected?.control) return;
+    if (!selected?.control || dial.memory()) return;
     if (api.set(selected.control, v)) {
       stack.pop();
       render(true, selected);
@@ -2488,6 +3007,15 @@ window.mountSonyScreen = function (host, api) {
       case "choice":
         choose(actions[i]);
         break;
+      case "shootmode": {
+        if (!dial.selectMenu(dial.options()[i])) break;
+        const previous = stack.pop();
+        if (dial.memory()) {
+          stack.push(previous, { ...memoryPanel(), returnArea: "shootmode", returnIndex: i });
+          render(true);
+        } else render(true, previous);
+        break;
+      }
       case "result": {
         const h = searchRows[i];
         tab = h.id;
@@ -2567,13 +3095,13 @@ window.mountSonyScreen = function (host, api) {
   });
   document.querySelector(".emu-dial").addEventListener("click", (e) => {
     if (!e.target.dataset.mode) return;
+    const choosing = stack.at(-1)?.shootMode;
     mode = e.target.dataset.mode;
     stack = [];
     group = 0;
     mainPage = 0;
-    document
-      .querySelectorAll(".emu-dial button")
-      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    if (choosing && dial.viaMenu()) stack = [shootModeItem];
+    else if (dial.memory()) stack = [memoryPanel()];
     render();
   });
   return {
@@ -2581,7 +3109,7 @@ window.mountSonyScreen = function (host, api) {
     controlName,
     settingValue,
     reset() {
-      stack = [];
+      stack = dial.memory() ? [memoryPanel()] : [];
       render();
     }
   };
@@ -2704,6 +3232,7 @@ window.mountProfileEmulator = function (api) {
     $("emu-label").value = draft?.label || "";
     renderVersions();
     renderDiff();
+    if (active) screen.reset();
     if (active && base) load();
   }
   function setProfile(key, view) {
@@ -4174,6 +4703,12 @@ window.mountIntakePages = function (api) {
   ];
   var writtenProfiles = new Set();
   var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
+  var demoMemories = [
+    { name: "Still MR1 · Portrait", fields: [["Saved exposure","F2.8 · 1/250 s"],["Saved exposure mode","Aperture priority"],["ISO sensitivity","ISO 100"]] },
+    { name: "Still MR2 · Action", fields: [["Saved exposure","F4 · 1/2000 s"],["Focus mode","AF-C"]] },
+    { name: "Movie MR1 · Cinema", fields: [["Saved exposure","F4 · 1/50 s"],["Movie file format","XAVC S 4K"],["Recording frame rate","24p"]] },
+    { name: "Movie MR3 · Slow", fields: [["Saved exposure","F2.8 · 1/250 s"],["Movie file format","XAVC HS 4K"],["Recording frame rate","120p"]] }
+  ];
   var demoControls = [
     ["JPEG/HEIF switch","JPEG",["JPEG","HEIF (4:2:2)","HEIF (4:2:0)"]],
     ["Still image file format","RAW",["RAW","JPEG","HEIF"]],["Still photo aspect ratio","3:2",["3:2","4:3","16:9","1:1"]],
@@ -4200,7 +4735,7 @@ window.mountIntakePages = function (api) {
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:[],picture_profiles:[],path:demoProfile.path});
+          memories:copy(demoMemories),picture_profiles:[],path:demoProfile.path});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {

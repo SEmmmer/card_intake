@@ -169,7 +169,7 @@ async function app(t, network = true, options = {}) {
     }
   } };
   if (options.ledger) Object.assign(fixture.ledger, options.ledger);
-  for (const file of ['sony-menu.js','sony-screen.js','sony-emulator.js','profile-page.js']) {
+  for (const file of ['sony-menu.js','sony-mode-dial.js','sony-screen.js','sony-emulator.js','profile-page.js']) {
     window.eval(fs.readFileSync(path.join(__dirname, '../../ui', file), 'utf8'));
   }
   window.eval(window.document.querySelector('script:not([src])').textContent);
@@ -451,6 +451,83 @@ test('Creative Look edits reach the selected look and registered shooting memori
   assert.ok(find('entry','General'));assert.equal(find('entry','Video'),undefined);
   a.$('[data-mode="movie"]').click();find('result','拍摄设置存储').click();
   assert.ok(find('entry','Video'));assert.equal(find('entry','General'),undefined);
+});
+
+test('the body dial recalls the selected medium and Shoot Mode reads each MR without editing the global profile', async t => {
+  const base={key:'body/CAMSET01.DAT',id:'saved',digest:'copy',label:'Studio',changes:[]};
+  const controls=[
+    {name:'Still photo aspect ratio',value:'3:2',choices:['3:2','4:3']},
+    {name:'ISO sensitivity',value:'ISO 100',choices:['ISO 100','ISO 400']},
+    {name:'Movie file format',value:'XAVC S HD',choices:['XAVC S HD','XAVC HS 4K']}
+  ];
+  const memories=[
+    {name:'Still MR10 · Archive',fields:[['ISO sensitivity','ISO 800']]},
+    {name:'Still MR1 · Portrait',fields:[['Saved exposure','F2.8 · 1/250 s'],['ISO sensitivity','ISO 400']]},
+    {name:'Movie MR1 · Event',fields:[['Recording frame rate','60p']]},
+    {name:'Movie MR3 · Action',fields:[['Recording frame rate','120p']]}
+  ];
+  const a=await app(t,true,{currentProfiles:[],emulator:{saved_profile_edits:async()=>[base],
+    open_profile_emulator:async()=>({versions:[base],controls,memories,picture_profiles:[]}),
+    preview_profile_edits:async()=>[{name:'Still photo aspect ratio',before:'3:2',after:'4:3'}]
+  }});
+  const byText=(area,txt)=>Array.from(a.window.document.querySelectorAll('#emu-screen [data-area="'+area+'"]')).find(b=>b.textContent.includes(txt));
+  const turn=stop=>a.$('[data-detent="'+stop+'"]').click();
+  const medium=kind=>a.$('[data-mode="'+kind+'"]').click();
+  const home=()=>a.$('.sony-rail [data-index="1"]').click();
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  assert.deepEqual(Array.from(a.window.document.querySelectorAll('#emu-mode-wheel [role=radio]'),b=>b.dataset.detent),['AUTO','P','A','S','M','1','2','menu']);
+  assert.equal(a.$('#emu-mode-wheel [aria-checked=true]').dataset.detent,'A');
+  byText('item','纵横比').click();byText('choice','4:3').click();await settle();
+  home();assert.match(byText('item','光圈').textContent,/手动/);assert.match(byText('item','快门速度').textContent,/自动/);
+  turn('S');assert.match(byText('item','光圈').textContent,/自动/);assert.match(byText('item','快门速度').textContent,/手动/);
+  turn('1');assert.equal(a.$('#emu-dial-setting').textContent,'MR1 · Portrait');
+  assert.match(a.$('.sony-detail').textContent,/ISO 400/);home();
+  assert.match(byText('item','快门速度').textContent,/1\/250 s/);assert.match(byText('item','光圈').textContent,/F2\.8/);
+  assert.match(byText('item','纵横比').textContent,/—/);
+  byText('item','ISO').click();assert.equal(a.$('#emu-screen [data-area=choice]'),null);assert.match(a.$('.sony-notice').textContent,/ISO 400/);
+  medium('movie');assert.equal(a.$('#emu-dial-setting').textContent,'MR1 · Event');assert.match(a.$('.sony-detail').textContent,/60p/);
+  medium('sq');assert.equal(a.$('#emu-dial-setting').textContent,'MR1');assert.match(a.$('.sony-notice').textContent,/尚无/);
+  medium('movie');turn('menu');assert.equal(a.window.document.querySelectorAll('[data-area=shootmode]').length,16);
+  byText('shootmode','MR3 · Action').click();assert.match(a.$('.sony-detail').textContent,/120p/);
+  a.$('#emu-screen [data-cmd=back]').click();assert.match(a.$('[data-area=shootmode][aria-pressed=true]').textContent,/MR3/);
+  medium('still');byText('shootmode','MR10 · Archive').click();assert.match(a.$('.sony-detail').textContent,/ISO 800/);
+  medium('movie');assert.equal(a.$('#emu-dial-setting').textContent,'MR3 · Action');
+  turn('2');assert.equal(a.$('#emu-dial-setting').textContent,'MR2');
+  medium('still');turn('P');home();assert.match(byText('item','纵横比').textContent,/4:3/);
+  byText('item','照相模式').click();assert.match(a.$('.sony-notice').textContent,/✱/);
+  turn('menu');a.$('#emu-screen [data-cmd=back]').click();
+  a.type('#emu-search','Shoot Mode');byText('result','照相模式').click();assert.ok(byText('shootmode','MR10'));
+  a.$('#emu-diff-tab').click();
+  assert.equal(a.$('#emu-count').textContent,'1');assert.match(a.$('#emu-diff').textContent,/纵横比3:24:3/);
+  assert.equal(a.calls.filter(c=>c.command==='preview_profile_edits').length,1);
+  assert.ok(!a.calls.some(c=>['save_profile_edits','write_edited_profile','write_current_profile'].includes(c.command)));
+});
+
+test('the upper dial wraps by keyboard, snaps angular drags, ignores their trailing click and cancels cleanly', async t=>{
+  const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[]}});
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  const wheel=a.$('#emu-mode-wheel');
+  const active=()=>wheel.querySelector('[aria-checked=true]');
+  const press=key=>active().dispatchEvent(new a.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  assert.equal(active().dataset.detent,'A');press('Home');assert.equal(active().dataset.detent,'AUTO');
+  press('ArrowLeft');assert.equal(active().dataset.detent,'menu');press('ArrowRight');assert.equal(active().dataset.detent,'AUTO');
+  assert.equal(a.window.document.activeElement,active());press('ArrowRight');press('ArrowRight');
+  wheel.getBoundingClientRect=()=>({left:0,top:0,width:100,height:100});
+  const pointer=(type,x,y)=>{const e=new a.window.MouseEvent(type,{bubbles:true,button:0,clientX:x,clientY:y});
+    Object.defineProperty(e,'pointerId',{value:1});wheel.dispatchEvent(e);};
+  pointer('pointerdown',100,50);pointer('pointermove',50,100);pointer('pointerup',50,100);
+  assert.equal(active().dataset.detent,'AUTO');
+  a.$('[data-detent=S]').dispatchEvent(new a.window.MouseEvent('click',{bubbles:true,detail:1}));
+  assert.equal(active().dataset.detent,'AUTO');
+  pointer('pointerdown',100,50);pointer('pointermove',50,0);pointer('pointercancel',50,0);
+  assert.equal(active().dataset.detent,'AUTO');assert.ok(!wheel.classList.contains('is-turning'));
+  pointer('pointerdown',50,50);assert.ok(wheel.classList.contains('is-pressed'));
+  pointer('pointermove',100,50);pointer('pointermove',50,100);pointer('pointerup',50,100);
+  assert.equal(active().dataset.detent,'2');assert.ok(!wheel.classList.contains('is-pressed'));
+  a.$('[data-detent=M]').click();assert.equal(active().dataset.detent,'M');
+  a.$('#emu-language').value='en';a.$('#emu-language').dispatchEvent(new a.window.Event('change'));
+  assert.match(a.$('#emu-dial-setting').textContent,/Manual Exposure/);
+  assert.equal(a.$('#emu-count').textContent,'0');
 });
 
 test('memory differences show each value with its sections and keep the global view independent', async t => {

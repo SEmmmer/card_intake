@@ -697,13 +697,28 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
         <p id="emu-state" role="status" class="muted"></p>
         <div id="emu-menu-panel" role="tabpanel" aria-labelledby="emu-menu-tab">
           <div class="emu-tools">
-            <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
-              <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
-            </div>
             <input type="search" id="emu-search" aria-label="Search camera menu" placeholder="Search menu">
             <label><input type="checkbox" id="emu-gaps"> Mapping gaps</label>
           </div>
-          <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+          <div class="emu-camera">
+            <aside class="emu-top-plate" aria-labelledby="emu-wheel-label">
+              <h3 id="emu-wheel-label">模式转盘</h3>
+              <div class="emu-wheel-mount">
+                <div id="emu-mode-wheel" role="radiogroup" aria-labelledby="emu-wheel-label">
+                  <div class="emu-wheel-face"></div>
+                  <span class="emu-wheel-lock" aria-hidden="true"></span>
+                </div>
+              </div>
+              <div class="emu-dial-info">
+                <output id="emu-dial-setting" aria-live="polite"></output>
+                <button type="button" id="emu-dial-action" hidden></button>
+                <div class="emu-dial" role="group" aria-label="Still, movie and S&amp;Q dial">
+                  <button type="button" data-mode="still" aria-pressed="true">Still</button><button type="button" data-mode="movie" aria-pressed="false">Movie</button><button type="button" data-mode="sq" aria-pressed="false">S&amp;Q</button>
+                </div>
+              </div>
+            </aside>
+            <div class="sony-screen" id="emu-screen" role="group" aria-label="Sony α7R VI menu"></div>
+          </div>
         </div>
         <div id="emu-diff-panel" role="tabpanel" aria-labelledby="emu-diff-tab" hidden>
           <div class="prof-card emu-review">
@@ -751,6 +766,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="sony-menu.js"></script>
+<script src="sony-mode-dial.js"></script>
 <script src="sony-screen.js"></script>
 <script src="sony-emulator.js"></script>
 <script src="profile-page.js"></script>

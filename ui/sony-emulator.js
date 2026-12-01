@@ -114,6 +114,7 @@ window.mountProfileEmulator = function (api) {
     $("emu-label").value = draft?.label || "";
     renderVersions();
     renderDiff();
+    if (active) screen.reset();
     if (active && base) load();
   }
   function setProfile(key, view) {
