@@ -118,6 +118,67 @@
         "0909": "Flash",
         "0A0A": "Underwater Auto"
       }
+    },
+    {
+      "name": "Focus mode",
+      "ids": [912, 3632, 3634],
+      "values": { "000000": "AF-S", "010101": "AF-A", "020202": "AF-C" }
+    },
+    {
+      "name": "Focus area",
+      "ids": [935, 3746, 3748, 3750, 3968, 3970, 3972, 3974, 3976, 3978, 3980, 3982, 3984, 4163, 4165, 4167, 4169, 4171, 4173, 4175, 4177, 4179],
+      "values": {
+        "00000000000000000000000000000000000000000000": "Wide",
+        "01010101010101010101010101010101010101010101": "Zone",
+        "02020202020202020202020202020202020202020202": "Center"
+      }
+    },
+    {
+      "name": "Long exposure noise reduction (stored preference)",
+      "ids": [670],
+      "values": { "00": "On", "01": "Off" }
+    },
+    {
+      "name": "Color space",
+      "ids": [676],
+      "values": { "00": "sRGB", "01": "Adobe RGB" }
+    },
+    {
+      "name": "Still-photo SteadyShot",
+      "ids": [782],
+      "values": { "00": "On", "01": "Off" }
+    },
+    {
+      "name": "Subject recognition in AF",
+      "ids": [954],
+      "values": { "00": "On", "01": "Off" }
+    },
+    {
+      "name": "High ISO noise reduction",
+      "ids": [672],
+      "values": { "01": "Normal", "02": "Low", "03": "Off" }
+    },
+    {
+      "name": "AF level for crossing",
+      "ids": [920],
+      "values": { "00": "1 (Locked on)", "02": "3 (Standard)", "04": "5 (Responsive)" },
+      "inferred": { "01": "2", "03": "4" }
+    },
+    {
+      "name": "D-Range Optimizer",
+      "ids": [900, 1259],
+      "values": { "0000": "Off", "0100": "Auto", "0101": "Level 1", "0104": "Level 4" },
+      "inferred": { "0102": "Level 2", "0103": "Level 3", "0105": "Level 5", "0106": "Level 6", "0107": "Level 7", "0108": "Level 8" }
+    },
+    {
+      "name": "Shutter type",
+      "ids": [753],
+      "values": { "00": "Mechanical", "01": "Electronic" }
+    },
+    {
+      "name": "Live view setting effect",
+      "ids": [811],
+      "values": { "00": "On", "01": "Off" }
     }
   ]
 }

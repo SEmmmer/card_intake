@@ -658,6 +658,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       <article class="prof-card" id="profile-overview"></article>
       <section class="prof-browser prof-card" aria-labelledby="profile-entries-heading">
         <h3 id="profile-entries-heading">Settings entries</h3>
+        <p id="profile-memory-summary" class="muted" hidden></p>
+        <label id="profile-vary-label" hidden><input id="profile-vary" type="checkbox"> Only records that differ across memories</label>
         <div class="prof-picker" id="profile-compare-box" hidden><label for="profile-compare">Compare with</label><select id="profile-compare"></select></div>
         <p class="muted" id="profile-compare-note"></p>
         <div class="prof-controls">
@@ -666,6 +668,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
           <label>Show<select id="profile-status">
             <option value="all">All entries</option><option value="known">Documented or confirmed</option>
             <option value="inferred">Inferred from scale</option>
+            <option value="profile_inference">Inferred from profiles</option>
+            <option value="reference">Other-layout reference</option><option value="linked">Linked record</option>
             <option value="candidate">Needs confirmation</option><option value="unknown">Unmapped</option>
           </select></label>
           <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>

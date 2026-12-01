@@ -1,4 +1,5 @@
 //! Browse the latest copy in each cache slot without a connected card or NAS.
+mod memories;
 #[cfg(test)]
 mod tests;
 use super::{Profile, classify, decode, mapping, records};
@@ -14,6 +15,7 @@ use std::{
 };
 
 pub use super::mapping::{Meaning, Status};
+pub use memories::{MemorySummary, MemoryValue};
 const RAW_SECTION: usize = 4096;
 const MAX_DECODE: u64 = 32 * 1024 * 1024;
 
@@ -94,6 +96,8 @@ pub struct Row {
     pub count: u16,
     pub raw: String,
     pub preview: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory_values: Option<Vec<MemoryValue>>,
     #[serde(flatten)]
     pub meaning: Meaning,
 }
@@ -108,9 +112,11 @@ pub struct View {
     pub digest: String,
     pub layout: String,
     pub sections: Vec<Section>,
+    pub memory_summary: Option<MemorySummary>,
     pub section: usize,
     pub total: usize,
     pub highlights: Vec<Meaning>,
+    pub memory_highlights: Vec<Meaning>,
     pub rows: Vec<Row>,
     pub notice: Option<String>,
     pub raw_pages: usize,
@@ -239,6 +245,7 @@ fn raw_page(v: &mut View, bytes: &[u8], page: usize, notice: &str) -> Result<(),
                 count: data.len() as u16,
                 raw: records::hex(data),
                 preview: String::new(),
+                memory_values: None,
                 meaning: Meaning::default(),
             }
         })
@@ -257,9 +264,11 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         digest: String::new(),
         layout: String::new(),
         sections: Vec::new(),
+        memory_summary: None,
         section,
         total: 0,
         highlights: Vec::new(),
+        memory_highlights: Vec::new(),
         rows: Vec::new(),
         notice: None,
         raw_pages: 0,
@@ -330,6 +339,8 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .ok_or("This section is no longer in the file.")?;
     let global = scope(&view.profile, &doc, 0);
     let selected = mapping::Scope { section, ..global };
+    let memories = memories::Memories::new(&doc.sections);
+    view.memory_summary = memories.as_ref().map(memories::Memories::summary);
     let local = match mapping::LocalMap::load(root) {
         Ok(map) => Some(map),
         Err(error) => {
@@ -343,6 +354,7 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .collect();
     view.highlights
         .extend(mapping::usb_groups(global, &doc.sections[0]));
+    view.memory_highlights = mapping::sony_memory::highlights(selected, &doc.sections[0], rows);
     let mut occurrences = HashMap::<u16, usize>::new();
     for &r in rows {
         let occurrence = occurrences.entry(r.id).or_default();
@@ -350,7 +362,6 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
             .as_ref()
             .filter(|m| !m.entries.is_empty())
             .and_then(|m| m.entries.get(&selected.key(r, *occurrence)));
-        *occurrence += 1;
         view.rows.push(Row {
             id: format!("0x{:04X}", r.id),
             offset: r.offset,
@@ -358,8 +369,14 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
             count: r.count,
             raw: records::hex(r.data),
             preview: preview(r),
+            memory_values: if section > 0 {
+                memories.as_ref().and_then(|m| m.variants(r, *occurrence))
+            } else {
+                None
+            },
             meaning: mapping::meaning(selected, r, owner),
         });
+        *occurrence += 1;
     }
     let known_a1 = global.model == "ILCE-1M2"
         && global.file_version == "4.00"
@@ -369,7 +386,8 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .iter()
         .enumerate()
         .map(|(i, s)| Section {
-            name: section_name(known_a1, i),
+            name: mapping::sony_memory::section_name(global, &doc.sections[0], i)
+                .unwrap_or_else(|| section_name(known_a1, i)),
             count: s.len(),
         })
         .collect();

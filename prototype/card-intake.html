@@ -659,6 +659,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
       <article class="prof-card" id="profile-overview"></article>
       <section class="prof-browser prof-card" aria-labelledby="profile-entries-heading">
         <h3 id="profile-entries-heading">Settings entries</h3>
+        <p id="profile-memory-summary" class="muted" hidden></p>
+        <label id="profile-vary-label" hidden><input id="profile-vary" type="checkbox"> Only records that differ across memories</label>
         <div class="prof-picker" id="profile-compare-box" hidden><label for="profile-compare">Compare with</label><select id="profile-compare"></select></div>
         <p class="muted" id="profile-compare-note"></p>
         <div class="prof-controls">
@@ -667,6 +669,8 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
           <label>Show<select id="profile-status">
             <option value="all">All entries</option><option value="known">Documented or confirmed</option>
             <option value="inferred">Inferred from scale</option>
+            <option value="profile_inference">Inferred from profiles</option>
+            <option value="reference">Other-layout reference</option><option value="linked">Linked record</option>
             <option value="candidate">Needs confirmation</option><option value="unknown">Unmapped</option>
           </select></label>
           <label>Search this section<input type="search" id="profile-search" placeholder="Setting, record ID or value" autocomplete="off"></label>
@@ -707,7 +711,8 @@ window.mountIntakePages = function (api) {
   const { invoke, esc, fmt, baseName } = api;
   const $ = id => document.getElementById(id);
   const pages = ["intake", "imports", "profiles"];
-  const labels = { documented: "Documented", confirmed: "Confirmed on camera", inferred: "Inferred from scale", candidate: "Needs confirmation", unknown: "Unmapped" };
+  const labels = { documented: "Documented", confirmed: "Confirmed on camera", inferred: "Inferred from scale",
+    profile_inference: "Inferred from profiles", reference: "Other-layout reference", linked: "Linked record", candidate: "Needs confirmation", unknown: "Unmapped" };
   const perPage = 30;
   const scrollPositions = {};
   let active, files = [], key = "", view = null, page = 0, revision = 0, dirty = true;
@@ -771,6 +776,7 @@ window.mountIntakePages = function (api) {
   async function load(selected, section) {
     const token = ++revision;
     if (key !== selected) { before = ""; $("profile-search").value = ""; $("profile-status").value = "all"; }
+    if (key !== selected || section === 0) $("profile-vary").checked = false;
     key = selected;
     difference = null;
     $("profile-content").hidden = true;
@@ -902,18 +908,24 @@ window.mountIntakePages = function (api) {
     if (backup) paths.push(["NAS backup",backup]);
     if (view.digest) paths.push(["SHA-256",view.digest]);
     if (view.layout) paths.push(["Layout fingerprint",view.layout],["Local mapping",view.mapping_path]);
-    const highlights = view.highlights.map(h => h.fields.map(([name,value]) =>
+    const highlights = entries => entries.map(h => h.fields.map(([name,value]) =>
       '<div class="prof-highlight"><h5>' + esc(name) + '</h5><div class="prof-value">' + esc(value) +
       '</div><small class="muted">' + esc(labels[h.status]) + ' · ' + sourceText(h.source) + '</small></div>').join("")).join("");
     $("profile-overview").innerHTML = '<div class="muted">' + esc(p.kind) + '</div><h3>' + esc(p.model || baseName(p.source)) +
       '</h3><dl class="prof-facts">' + pairs(facts) + '</dl>' +
-      (highlights ? '<section><h4>Global settings</h4><div class="prof-highlights">' + highlights + '</div></section>' : '') +
+      (view.highlights.length ? '<section><h4>Global settings</h4><div class="prof-highlights">' + highlights(view.highlights) + '</div></section>' : '') +
+      (view.memory_highlights?.length ? '<section><h4>' + esc(view.sections[view.section].name) + '</h4><div class="prof-highlights">' + highlights(view.memory_highlights) + '</div></section>' : '') +
       '<details><summary>File locations and identification</summary><dl class="prof-paths">' + pairs(paths) + '</dl>' +
       (view.reference_license ? '<details><summary>Camset mapping license</summary><pre class="prof-hex">' + esc(view.reference_license) + '</pre></details>' : '') + '</details>' +
       (view.notice ? '<p class="health-note">' + esc(view.notice) + '</p>' : '');
     $("profile-section-label").hidden = raw;
     $("profile-raw-label").hidden = !raw;
     $("profile-status").disabled = raw;
+    const memory = view.memory_summary;
+    $("profile-vary-label").hidden = $("profile-memory-summary").hidden = !memory;
+    if (!memory) $("profile-vary").checked = false;
+    $("profile-memory-summary").textContent = memory ? fmt(memory.records) + " distinct records across " +
+      fmt(memory.sections) + " memory sections. " + fmt(memory.varying) + (memory.varying === 1 ? " differs" : " differ") + " in value or presence." : "";
     $("profile-compare-box").hidden = raw || files.length < 2;
     $("profile-compare").innerHTML = '<option value="">All entries in this file</option>' + files.filter(f => f.key !== key)
       .map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
@@ -921,7 +933,7 @@ window.mountIntakePages = function (api) {
     const changes = difference ? difference.counts.reduce((n,v) => n+v,0) : 0;
     $("profile-compare-note").textContent = raw ? "" : difference ?
       fmt(changes) + (changes === 1 ? " record differs" : " records differ") + " across all sections. The table shows the selected section’s changes." :
-      "To identify an unmapped setting, save two profiles under different names with just that menu option changed. Import both, then compare them here.";
+      "Choose another cached profile to compare its settings with this file.";
     if (raw) {
       $("profile-status").value = "all";
       $("profile-raw-page").max = view.raw_pages;
@@ -941,14 +953,16 @@ window.mountIntakePages = function (api) {
   function renderRows() {
     if (!view) return;
     const status = $("profile-status").value, query = $("profile-search").value.trim().toLowerCase();
-    const counts = { documented: 0, confirmed: 0, inferred: 0, candidate: 0, unknown: 0 };
+    const varying = $("profile-vary").checked;
+    const counts = Object.fromEntries(Object.keys(labels).map(k => [k,0]));
     const filtered = [];
     view.rows.forEach((r,i) => {
       if (difference && !Object.hasOwn(difference.previous,r.offset)) return;
+      if (varying && !r.memory_values?.length) return;
       counts[r.status]++; if (match(r,query,status)) filtered.push(i);
     });
     const text = view.raw_pages ? "Raw page " + fmt(view.section+1) + " of " + fmt(view.raw_pages)
-      : Object.keys(counts).filter(k => k !== "inferred" || counts[k]).map(k => fmt(counts[k]) + " " + labels[k].toLowerCase()).join(" · ");
+      : Object.keys(counts).filter(k => counts[k]).map(k => fmt(counts[k]) + " " + labels[k].toLowerCase()).join(" · ");
     $("profile-counts").textContent = text;
     page = Math.max(0,Math.min(page,Math.ceil(filtered.length/perPage)-1));
     const start = page*perPage, end = Math.min(start+perPage,filtered.length);
@@ -971,8 +985,11 @@ window.mountIntakePages = function (api) {
     const meta = "Offset 0x" + row.offset.toString(16).toUpperCase() + " · " + row.count + " × " + row.size + " bytes";
     const bound = { key, digest:view.digest, section:view.section, offset:row.offset };
     const data = row.fields.map(([name,value]) => '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + '</div></div>').join("");
-    const source = row.source ? '<p class="prof-meta">Mapping · ' + sourceText(row.source) + '</p>' : '';
-    const canConfirm = !view.raw_pages && (["unknown","candidate","inferred"].includes(row.status) || row.source === "Local mapping");
+    const reference = row.reference_id ? ' · α1 II record ' + esc(row.reference_id) : '';
+    const source = row.source ? '<p class="prof-meta">Mapping · ' + sourceText(row.source) + reference + '</p>' : '';
+    const canConfirm = !view.raw_pages && (["unknown","candidate","inferred","profile_inference","reference","linked"].includes(row.status) || row.source === "Local mapping");
+    const memory = row.memory_values?.length ? '<details open><summary>Values across memory sections</summary><dl class="prof-paths">' +
+      pairs(row.memory_values.map(v => [v.sections.map(i => view.sections[i].name).join(", "), v.raw || "(empty)"])) + '</dl></details>' : '';
     const previous = difference ? '<details open><summary>Previous raw bytes</summary><pre class="prof-hex">' +
       esc((difference.previous[row.offset].match(/.{1,2}/g)||[]).join(" ")) + '</pre></details>' : '';
     const bytes = row.raw.match(/../g) || [];
@@ -999,7 +1016,7 @@ window.mountIntakePages = function (api) {
         if (strings.length) interpreted += '<details><summary>Printable text and byte offsets</summary><pre class="prof-hex">' + esc(strings.join("\n")) + '</pre></details>';
       }
     }
-    container.innerHTML = '<p class="prof-meta">' + esc(meta) + '</p>' + data + source + interpreted +
+    container.innerHTML = '<p class="prof-meta">' + esc(meta) + '</p>' + data + source + memory + interpreted +
       previous +
       '<details' + (view.raw_pages || row.status === "unknown" ? ' open' : '') + '><summary>Raw bytes</summary><pre class="prof-hex">' + esc(bytes.join(" ")) + '</pre></details>' +
       (canConfirm ? '<p>Which menu setting and value does the camera show for this entry?</p><form class="prof-edit">' +
@@ -1035,6 +1052,10 @@ window.mountIntakePages = function (api) {
   $("profile-section").addEventListener("change",e => load(key,Number(e.target.value)));
   $("profile-raw-page").addEventListener("change",e => { if (e.target.checkValidity() && e.target.value) load(key,Number(e.target.value)-1); });
   $("profile-status").addEventListener("change",() => { page=0; renderRows(); });
+  $("profile-vary").addEventListener("change",() => {
+    if ($("profile-vary").checked && view?.section === 0) { load(key,1); return; }
+    page=0; renderRows();
+  });
   $("profile-search").addEventListener("input",() => { page=0; renderRows(); });
   $("profile-prev").addEventListener("click",() => { page--; renderRows(); });
   $("profile-next").addEventListener("click",() => { page++; renderRows(); });

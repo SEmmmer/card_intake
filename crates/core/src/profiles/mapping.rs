@@ -6,6 +6,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::LazyLock;
+pub(super) mod sony_memory;
+mod sony_reference;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -13,6 +15,9 @@ pub enum Status {
     Documented,
     Confirmed,
     Inferred,
+    ProfileInference,
+    Reference,
+    Linked,
     Candidate,
     Unknown,
 }
@@ -22,6 +27,8 @@ pub struct Meaning {
     pub status: Status,
     pub fields: Vec<(String, String)>,
     pub source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_id: Option<String>,
 }
 
 impl Default for Meaning {
@@ -30,6 +37,7 @@ impl Default for Meaning {
             status: Status::Unknown,
             fields: Vec::new(),
             source: String::new(),
+            reference_id: None,
         }
     }
 }
@@ -66,6 +74,7 @@ impl UsbGroup {
             status,
             fields: vec![(self.name.clone(), value)],
             source: BODY.usb_source.clone(),
+            reference_id: None,
         }
     }
 }
@@ -155,8 +164,11 @@ impl Scope<'_> {
     }
 
     fn matches_body_global(self) -> bool {
-        self.section == 0
-            && self.model == BODY.model
+        self.section == 0 && self.matches_body()
+    }
+
+    fn matches_body(self) -> bool {
+        self.model == BODY.model
             && self.file_version == BODY.file_version
             && self.layout == BODY.layout
     }
@@ -184,6 +196,7 @@ pub(super) fn built_in(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         status: rule.status,
         fields: vec![(rule.name.clone(), value)],
         source: rule.source.clone(),
+        reference_id: None,
     })
 }
 
@@ -225,12 +238,13 @@ fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         .collect::<Vec<_>>()
         .join(", ");
     Some(Meaning {
-        status: Status::Candidate,
+        status: Status::Linked,
         fields: vec![(
             format!("{} (linked global record)", group.name),
             format!("Observed together in {ids}. The role of each record is unverified."),
         )],
         source: BODY.usb_source.clone(),
+        reference_id: None,
     })
 }
 
@@ -238,7 +252,13 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     let exact =
         scope.model == "ILCE-1M2" && scope.file_version == "4.00" && scope.layout == records::A1II;
     let memory = scope.section != 0;
-    let key = |memory| (memory, r.id, r.size, r.count);
+    let aligned = scope.matches_body();
+    let id = if aligned {
+        sony_reference::aligned_id(r.id)?
+    } else {
+        r.id
+    };
+    let key = |memory| (memory, id, r.size, r.count);
     let memory_specific = memory && REFERENCE.rules.contains_key(&key(true));
     let rules = REFERENCE.rules.get(&key(memory_specific))?;
     let mut fields = Vec::new();
@@ -249,7 +269,10 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         }
         // A name from a different body is only a lead. Don't transfer byte offsets,
         // composite fields or interpretations of an unlisted numeric value.
-        if !exact && (r.count != 1 || r.size > 8 || rule.index.is_some()) {
+        if !exact && !aligned && (r.count != 1 || r.size > 8 || rule.index.is_some()) {
+            continue;
+        }
+        if aligned && rule.index.is_some_and(|index| index >= 0x8000) {
             continue;
         }
         let number = match rule.index {
@@ -288,13 +311,16 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         return None;
     }
     Some(Meaning {
-        status: if exact && seen_value {
+        status: if !exact {
+            Status::Reference
+        } else if seen_value {
             Status::Documented
         } else {
             Status::Candidate
         },
         fields,
         source: REFERENCE.source.clone(),
+        reference_id: aligned.then(|| format!("0x{id:04X}")),
     })
 }
 
@@ -321,10 +347,13 @@ pub(super) fn meaning(scope: Scope<'_>, record: Record<'_>, owner: Option<&Entry
                     .unwrap_or_else(|| "New raw value · please confirm".into()),
             )],
             source: "Local mapping".into(),
+            reference_id: None,
         };
     }
     built_in(scope, record)
         .or_else(|| usb_member(scope, record))
+        .or_else(|| sony_memory::record(scope, record))
+        .or_else(|| sony_reference::from_published_profile(scope, record))
         .or_else(|| reference(scope, record))
         .unwrap_or_default()
 }
@@ -455,7 +484,7 @@ mod tests {
         assert_eq!(summary[0].status, Status::Confirmed);
         assert_eq!(summary[0].fields[0].1, "Auto");
         let member = meaning(scope, rows[0], None);
-        assert_eq!(member.status, Status::Candidate);
+        assert_eq!(member.status, Status::Linked);
         assert!(member.fields[0].0.contains("linked global record"));
 
         rows[0].data = &[0x0e];
@@ -611,7 +640,7 @@ mod tests {
             )
             .unwrap()
             .status,
-            Status::Candidate
+            Status::Reference
         );
         assert!(
             reference(

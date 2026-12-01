@@ -99,7 +99,7 @@ fn current_slots_are_read_offline_and_all_sections_and_raw_records_are_preserved
     );
     assert_eq!(p.total, 3);
     assert_eq!(p.sections.len(), 2);
-    assert_eq!(p.rows[0].meaning.status, Status::Candidate);
+    assert_eq!(p.rows[0].meaning.status, Status::Reference);
     assert_eq!(p.rows[1].meaning.status, Status::Unknown);
     assert_eq!(p.rows[1].raw, "0000FFFF");
     let mem = read(t.path(), KEY.as_ref(), 1).unwrap();
@@ -108,6 +108,56 @@ fn current_slots_are_read_offline_and_all_sections_and_raw_records_are_preserved
     assert!(read(t.path(), Path::new("../private/CAMSET01.DAT"), 0).is_err());
     assert!(read(t.path(), KEY.as_ref(), 2).is_err());
     assert_eq!(fs::read(t.path().join("current").join(KEY)).unwrap(), file);
+}
+
+#[test]
+fn memory_comparison_groups_full_bytes_by_shape_and_occurrence_and_excludes_global() {
+    let root = tempfile::tempdir().unwrap();
+    let mut other = [0x41; 30];
+    other[29] = 0x42;
+    let a = [0x41; 30];
+    let file = sony(&[
+        vec![(10, 1, &[9]), (55, 1, &[1])],
+        vec![(10, 1, &[0]), (10, 1, &[1]), (20, 1, &a), (30, 1, &[0])],
+        vec![
+            (10, 1, &[0]),
+            (10, 1, &[2]),
+            (20, 1, &other),
+            (30, 2, &[0, 0]),
+        ],
+        vec![(10, 1, &[0]), (10, 1, &[1]), (20, 1, &a)],
+    ]);
+    save(root.path(), KEY, &file);
+    let global = read(root.path(), KEY.as_ref(), 0).unwrap();
+    let summary = global.memory_summary.unwrap();
+    assert_eq!(
+        (summary.sections, summary.records, summary.varying),
+        (3, 5, 4)
+    );
+    assert!(global.rows.iter().all(|row| row.memory_values.is_none()));
+    let view = read(root.path(), KEY.as_ref(), 1).unwrap();
+    assert!(view.rows[0].memory_values.is_none());
+    let duplicates = view.rows[1].memory_values.as_ref().unwrap();
+    assert_eq!(
+        (&*duplicates[0].raw, &duplicates[0].sections[..]),
+        ("01", &[1, 3][..])
+    );
+    assert_eq!(
+        (&*duplicates[1].raw, &duplicates[1].sections[..]),
+        ("02", &[2][..])
+    );
+    let long = view.rows[2].memory_values.as_ref().unwrap();
+    assert_ne!(long[0].raw, long[1].raw);
+    assert!(long.iter().all(|v| v.raw.contains("SHA-256")));
+    let missing = view.rows[3].memory_values.as_ref().unwrap();
+    assert_eq!(
+        (&*missing[0].raw, &missing[0].sections[..]),
+        ("00", &[1][..])
+    );
+    assert_eq!(
+        (&*missing[1].raw, &missing[1].sections[..]),
+        ("Absent", &[2, 3][..])
+    );
 }
 
 #[test]
