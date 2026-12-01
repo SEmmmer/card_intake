@@ -1733,11 +1733,21 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     if (merge) merge.addEventListener("click", function () { openCardMerge(rec.id); });
   }
 
-  // The camera that shot the card's newest photo, and Register when it's new.
+  // Only a camera identified from a photo can be registered as the shooting body.
   function renderCameraTag() {
     var el = $("#camera-tag"), cam = state.report && state.report.camera;
-    if (!el) return;
-    if (!cam) { el.textContent = "No camera data found"; return; }
+    if (!el || !state.report) return;
+    if (!cam) {
+      var profiles = state.report.profiles || [];
+      var models = Array.from(new Set(profiles.map(function (p) { return p.model; }).filter(Boolean)));
+      if (models.length) {
+        var label = profiles.length === 1 ? "From camera profile" : "From camera profiles";
+        el.innerHTML = label + ' <b>' + esc(models.join(", ")) + '</b>';
+      } else {
+        el.textContent = profiles.length ? "Camera settings on card" : "No camera data found";
+      }
+      return;
+    }
     var html = 'Shot on<b>' + esc(cam.model) + '</b>' + (cam.serial ? '<span class="sn">SN ' + esc(cam.serial) + '</span>' : "");
     // Until My Cameras is loaded, every camera would look new.
     var isNew = state.camerasLoaded && !isMyCamera(cam);

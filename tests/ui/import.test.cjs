@@ -42,7 +42,7 @@ async function app(t, network = true, options = {}) {
     profiles: options.profiles || [],
     card_key: options.cardKey || 'CARD-ID',
     photos: 2, photo_bytes: 200, videos: 1, video_bytes: 100,
-    camera: options.camera || { model: 'ILCE-7RM6', serial: '03506694', shutter_count: 894 },
+    camera: options.camera === undefined ? { model: 'ILCE-7RM6', serial: '03506694', shutter_count: 894 } : options.camera,
     scan_ms: 12, times: { exif: 2, sidecar: 1, file_time: 0 },
     groups: options.groups || [{ date: '2026-11-06', first: '2026-11-06T17:00:00', last: '2026-11-06T21:00:00', photos: 2, photo_bytes: 200, videos: 1, video_bytes: 100 }],
     destinations: options.destinations || [],
@@ -195,6 +195,7 @@ test('camera profiles show decoded fields, current and the verified NAS location
   const profile = { source: 'SONY/SETTING/7RM6/CAMSET/BIRDS.DAT', kind: 'Sony camera settings',
     model: 'ILCE-7RM6', size: 12345, fields: [['MR1', 'Birds <flight>']] };
   const a = await app(t, true, { profiles: [profile] });
+  assert.match(a.$('#camera-tag').textContent, /Shot on/);
   assert.match(a.$('.profile-list').textContent, /MR1 · Birds <flight>/);
   assert.equal(a.$('.profile-list flight'), null);
   a.$('#start').click();
@@ -207,13 +208,24 @@ test('camera profiles show decoded fields, current and the verified NAS location
   assert.match(a.$('#history .profile-list').textContent, /current\/BIRDS.DAT/);
 });
 
-test('a profile-only shoot can start an import', async t => {
-  const a = await app(t, true, { profiles: [{ source: 'NCSET010.BIN', kind: 'Nikon menu settings', size: 3500 }],
+test('a profile-only shoot shows its model and can start an import', async t => {
+  const a = await app(t, true, { camera: null, profiles: [{ source: 'NCSET010.BIN', kind: 'Nikon menu settings', model: 'Nikon Z 9', size: 3500 }],
     groups: [{...cardDay('2026-11-06'), photos: 0, photo_bytes: 0, videos: 0, video_bytes: 0}] });
+  assert.equal(a.$('#camera-tag').textContent, 'From camera profile Nikon Z 9');
+  assert.equal(a.$('#camera-tag button'), null);
   assert.equal(a.$('#start').disabled, false);
   assert.match(a.$('#summary').textContent, /camera profiles/);
   a.$('#start').click();
   assert.equal(a.fixture.request.shoots[0].date, '2026-11-06');
+});
+
+test('the card header lists distinct profile models safely and also handles unidentified settings', async t => {
+  const profile = { source: 'CAMSET01.DAT', kind: 'Sony camera settings', size: 100, model: 'ILCE-7RM6' };
+  const a = await app(t, true, { camera: null, profiles: [profile, profile, { ...profile, model: '<b>Nikon</b>' }] });
+  assert.equal(a.$('#camera-tag').textContent, 'From camera profiles ILCE-7RM6, <b>Nikon</b>');
+  assert.equal(a.$('#camera-tag b b'), null);
+  const unknown = await app(t, true, { camera: null, profiles: [{ ...profile, model: null }] });
+  assert.equal(unknown.$('#camera-tag').textContent, 'Camera settings on card');
 });
 
 test('Deliver has its own button beside Finish/Reopen and works with open and uncreated catalogs', async t => {
