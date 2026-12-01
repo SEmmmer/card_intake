@@ -169,6 +169,50 @@ fn the_newest_selected_shoot_gets_one_archive_even_for_a_second_filename() {
     );
     assert!(!f.folder().join("profile").exists());
     assert_ne!(r.profiles[0].current, r.profiles[1].current);
+    let cache = f.request.profile_cache.as_ref().unwrap();
+    let digest = profiles::archive_digest(&r.profiles[0].backup.path).unwrap();
+    for saved in &r.profiles {
+        let key = saved
+            .current
+            .as_ref()
+            .unwrap()
+            .strip_prefix(cache.join("current"))
+            .unwrap();
+        assert_eq!(
+            profiles::restore::recorded_source(cache, key, digest, &[]).unwrap(),
+            Some(saved.profile.source.clone())
+        );
+    }
+    // Before source receipts existed, both filenames shared the first NAS archive.
+    // Recover each original card path from its own current slot in the ledger.
+    fs::rename(cache.join("sources"), cache.join("saved-sources")).unwrap();
+    for saved in &r.profiles {
+        let key = saved
+            .current
+            .as_ref()
+            .unwrap()
+            .strip_prefix(cache.join("current"))
+            .unwrap();
+        assert_eq!(
+            profiles::restore::recorded_source(cache, key, digest, std::slice::from_ref(&r))
+                .unwrap(),
+            Some(saved.profile.source.clone())
+        );
+        assert_eq!(
+            profiles::restore::recorded_source(cache, key, digest, &[]).unwrap(),
+            Some(saved.profile.source.clone())
+        );
+        assert_eq!(
+            profiles::restore::recorded_source(
+                cache,
+                key,
+                &"0".repeat(64),
+                std::slice::from_ref(&r)
+            )
+            .unwrap(),
+            None
+        );
+    }
 }
 
 #[test]

@@ -1307,6 +1307,8 @@ fn main() {
             get_ledger,
             profile_page::current_profiles,
             profile_page::read_current_profile,
+            profile_page::profile_write_targets,
+            profile_page::write_current_profile,
             profile_page::compare_current_profiles,
             profile_page::confirm_profile_mapping,
             get_settings,

@@ -1,7 +1,20 @@
 use crate::AppState;
-use card_intake_core::profiles::library::{self, Cached, Confirmation, View};
-use std::path::PathBuf;
-use tauri::State;
+use card_intake_core::profiles::{
+    library::{self, Cached, Confirmation, View},
+    restore,
+};
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Manager, State};
+
+fn source_for(state: &AppState, key: &Path, digest: &str) -> Result<Option<PathBuf>, String> {
+    let ledger = state.ledger.lock().map_err(|e| e.to_string())?;
+    restore::recorded_source(
+        &state.local_data.join("profile"),
+        key,
+        digest,
+        &ledger.imports,
+    )
+}
 
 #[tauri::command]
 pub async fn compare_current_profiles(
@@ -29,14 +42,67 @@ pub async fn current_profiles(state: State<'_, AppState>) -> Result<Vec<Cached>,
 
 #[tauri::command]
 pub async fn read_current_profile(
-    state: State<'_, AppState>,
+    app: AppHandle,
     key: PathBuf,
     section: usize,
 ) -> Result<View, String> {
-    let root = state.local_data.join("profile");
-    tauri::async_runtime::spawn_blocking(move || library::read(&root, &key, section))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut view = library::read(&state.local_data.join("profile"), &key, section)?;
+        match source_for(&state, &key, &view.digest) {
+            Ok(Some(source)) => {
+                view.profile.source.clone_from(&source);
+                view.card_source = Some(source);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                let notice = view.notice.get_or_insert_default();
+                if !notice.is_empty() {
+                    notice.push(' ');
+                }
+                notice.push_str(&format!("Couldn't read the original card path. {e}"));
+            }
+        }
+        Ok(view)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn profile_write_targets(app: AppHandle) -> Result<Vec<restore::Target>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let _reading = state.imports.reading_card()?;
+        let cards = state
+            .ledger
+            .lock()
+            .map_err(|e| e.to_string())?
+            .cards
+            .clone();
+        Ok(restore::targets(&cards))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn write_current_profile(
+    app: AppHandle,
+    selection: restore::Selection,
+    target: restore::CardId,
+) -> Result<restore::Outcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let job = state.begin_copy()?;
+        let source = source_for(&state, &selection.key, &selection.digest)?
+            .ok_or("The import record for this version is missing. Import its original card to record the destination.")?;
+        let cards = state.ledger.lock().map_err(|e| e.to_string())?.cards.clone();
+        let check = || restore::check_target(&target, &cards);
+        check()?;
+        state.check_card_is_itself(&target.root)?;
+        restore::write(&state.local_data.join("profile"), &selection, &source, &target.root, &job.cancel, check)
+    }).await.map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

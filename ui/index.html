@@ -399,6 +399,9 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .prof-picker label, .prof-controls label, .prof-edit label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .prof-picker select, .prof-controls select, .prof-controls input, .prof-edit input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; max-width: 100%; }
 .prof-picker select { max-width: 100%; }
+.prof-write { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.prof-write p { width: 100%; margin: 0; overflow-wrap: anywhere; }
+.prof-write [role=status] { font-size: 13px; }
 .prof-controls label:last-child { flex: 1 1 180px; }
 .prof-paging { align-items: center; justify-content: end; margin-top: 12px; font-size: 13px; }
 .prof-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-block: 12px; }
@@ -642,6 +645,16 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
     <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
     <p id="profile-state" role="status" aria-live="polite"></p>
     <div id="profile-content" hidden>
+      <div class="prof-card prof-write" role="group" aria-label="Write profile to card">
+        <div class="prof-picker"><label for="profile-target">Destination card</label><select id="profile-target"></select></div>
+        <button type="button" class="btn-small" id="profile-write" disabled>Write to inserted card</button>
+        <p class="prof-meta" id="profile-destination"></p>
+        <p id="profile-write-status" role="status" aria-live="polite"></p>
+        <div class="btn-row" id="profile-conflict" hidden>
+          <button type="button" class="btn-quiet" id="profile-keep">Keep file on card</button>
+          <button type="button" class="btn-small" id="profile-replace">Replace file on card</button>
+        </div>
+      </div>
       <article class="prof-card" id="profile-overview"></article>
       <section class="prof-browser prof-card" aria-labelledby="profile-entries-heading">
         <h3 id="profile-entries-heading">Settings entries</h3>
@@ -1154,6 +1167,7 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 
   /* ---------- Data ---------- */
   function poll() {
+    if (pages) pages.pollTargets();
     if (state.polling || state.ownership || (state.run && state.run.active)) return;
     state.polling = true;
     invoke("list_cards").then(function (cards) {
@@ -3135,6 +3149,11 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 
   /* ---------- Start ---------- */
   var pages = window.mountIntakePages({ invoke: invoke, esc: esc, fmt: fmt, baseName: baseName,
+    busy: function () { return !!(state.copyJob || state.delivering || state.eject || (state.run && state.run.active)); },
+    profileWriting: function (writing) {
+      state.copyJob = writing ? { title: "Writing camera profile" } : null;
+      updateSummary(); renderHistory(); renderEject(); renderBackupDrives();
+    },
     imports: function () { return state.ledger.imports || []; }, importedPath: importedPath });
   renderDesk();
   $("#nas-path").addEventListener("input", function () { state.nasEdited = true; updateSummary(); });

@@ -27,17 +27,22 @@ pub fn existing_parent(path: &Path) -> Result<&Path, String> {
         .ok_or_else(|| "The folder's volume isn't connected.".into())
 }
 
+pub(crate) fn system_volume(root: &Path) -> bool {
+    #[cfg(windows)]
+    let system = std::env::var("SystemDrive").ok().is_some_and(|s| {
+        std::fs::canonicalize(format!("{s}\\")).ok() == std::fs::canonicalize(root).ok()
+    });
+    #[cfg(not(windows))]
+    let system = root == Path::new("/");
+    system
+}
+
 pub fn disk(path: &Path) -> Result<DiskFacts, String> {
     let parent = existing_parent(path)?;
     let root =
         volumes::volume_root(parent).ok_or("Couldn't find the volume. Check its connection.")?;
     let info = volume_info::volume_info(&root);
-    #[cfg(windows)]
-    let system = std::env::var("SystemDrive").ok().is_some_and(|s| {
-        std::fs::canonicalize(format!("{s}\\")).ok() == std::fs::canonicalize(&root).ok()
-    });
-    #[cfg(not(windows))]
-    let system = root == Path::new("/");
+    let system = system_volume(&root);
     Ok(DiskFacts {
         local: matches!(nas::location(parent), Some(nas::Location::Local(_))),
         system,

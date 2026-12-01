@@ -55,6 +55,8 @@ async function app(t, network = true, options = {}) {
       switch (command) {
         case 'current_profiles': return Promise.resolve(options.currentProfiles || []);
         case 'read_current_profile': return options.readProfile(args);
+        case 'profile_write_targets': return Promise.resolve(plain(options.writeTargets || []));
+        case 'write_current_profile': return options.writeProfile(args);
         case 'compare_current_profiles': return options.compareProfiles(args);
         case 'confirm_profile_mapping': return options.confirmMapping(args.confirmation);
         case 'list_cards': return Promise.resolve(fixture.roots);
@@ -251,6 +253,57 @@ test('the three pages switch without interrupting a running import', async t => 
   assert.equal(a.fixture.request, request);
   assert.match(a.$('#done').textContent, /Import complete/);
   assert.equal(a.$('#page-intake').hidden, false);
+});
+
+test('profile restore binds the card, original path and version, and confirms a different file separately', async t => {
+  const source = 'PRIVATE\\SONY\\CAMSET\\CAMSET01.DAT';
+  const file = {key:'SONY/CAMSET/CAMSET01.DAT',size:100,modified:'2026-12-01'};
+  const targets = [];
+  const card = {root:'E:\\',id:'after-format',serial:'camera-card-1',label:'CFexpress'};
+  const other = {root:'F:\\',id:'other',serial:null,label:'SD'};
+  const existing = {bytes:8,xxh64:'1111222233334444'};
+  const check = {bytes:100,xxh64:'abcde01234567890'};
+  let response = {status:'conflict',path:card.root + source,existing};
+  const a = await app(t,true,{
+    currentProfiles:[file], writeTargets:targets,
+    readProfile:async () => ({profile:{source,size:file.size,kind:'Camera settings',fields:[]},card_source:source,digest:'current',
+      raw_pages:1,section:0,sections:[],rows:[],highlights:[]}),
+    writeProfile:async () => { if (response instanceof Error) throw response; return response; }
+  });
+  const poll = async () => { a.timers.get(2000)(); await settle(); };
+  const click = async id => { a.$(id).click(); await settle(); };
+  const writes = () => a.calls.filter(c => c.command === 'write_current_profile').length;
+  await click('#tab-profiles');
+  assert.equal(a.$('#profile-write').disabled,true);
+  assert.match(a.$('#profile-write-status').textContent,/Insert a camera card/);
+  targets.push(card,other); await poll();
+  assert.equal(a.$('#profile-write').disabled,true);
+  assert.equal(a.$('#profile-target').value,'');
+  a.$('#profile-target').selectedIndex=1;
+  a.$('#profile-target').dispatchEvent(new a.window.Event('change'));
+  assert.equal(a.$('#profile-destination').textContent,card.root + source);
+  assert.equal(writes(),0);
+  await click('#profile-write');
+  const request = {target:{root:card.root,id:card.id,serial:card.serial},selection:{key:file.key,digest:'current',source,replace:null}};
+  assert.deepEqual(a.last('write_current_profile'),request);
+  assert.equal(a.$('#profile-conflict').hidden,false);
+  await click('#profile-keep'); assert.equal(writes(),1);
+  assert.equal(a.$('#profile-conflict').hidden,true);
+  await click('#profile-write');
+  response = {status:'written',path:card.root + source,check};
+  await click('#profile-replace');
+  assert.deepEqual(a.last('write_current_profile').selection.replace,existing);
+  assert.match(a.$('#profile-write-status').textContent,/Written.*Verified 100 bytes.*abcde01234567890/);
+  response.status='identical'; await click('#profile-write');
+  assert.match(a.$('#profile-write-status').textContent,/Already identical/);
+  response = {status:'conflict',path:card.root + source,existing}; await click('#profile-write');
+  targets.splice(0,2,{...card,id:'swapped'}); await poll();
+  assert.equal(a.$('#profile-conflict').hidden,true);
+  assert.equal(a.$('#profile-write').disabled,false);
+  response = new Error('Card disconnected'); await click('#profile-write');
+  assert.equal(a.last('write_current_profile').target.id,'swapped');
+  assert.equal(a.last('write_current_profile').selection.replace,null);
+  assert.match(a.$('#profile-write-status').textContent,/Card disconnected/);
 });
 
 test('profiles open the latest cached slot, page and filter entries, compare and save a checked mapping', async t => {

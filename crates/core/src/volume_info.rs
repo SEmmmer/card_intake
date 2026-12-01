@@ -12,6 +12,9 @@ pub struct VolumeInfo {
     /// The volume label. Cameras often leave it empty.
     pub name: Option<String>,
     pub filesystem: Option<String>,
+    /// Removable media reported by the OS. CFexpress can still present as fixed NVMe.
+    #[serde(skip)]
+    pub removable: bool,
     pub total_bytes: Option<u64>,
     pub free_bytes: Option<u64>,
     /// The reader's product name, e.g. "MRW-G3" (macOS only for now).
@@ -66,6 +69,10 @@ pub fn volume_info(root: &Path) -> VolumeInfo {
         id: text(&volume, "VolumeUUID"),
         name: text(&volume, "VolumeName"),
         filesystem: text(&volume, "FilesystemUserVisibleName"),
+        removable: volume
+            .get("RemovableMedia")
+            .and_then(|v| v.as_boolean())
+            .unwrap_or(false),
         total_bytes: number(&volume, "TotalSize"),
         free_bytes: number(&volume, "FreeSpace"),
         reader: disk.as_ref().and_then(|d| text(d, "MediaName")),
@@ -78,7 +85,7 @@ pub fn volume_info(root: &Path) -> VolumeInfo {
 #[cfg(windows)]
 pub fn volume_info(root: &Path) -> VolumeInfo {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
+    use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW};
 
     fn text(buf: &[u16]) -> Option<String> {
         let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
@@ -110,6 +117,8 @@ pub fn volume_info(root: &Path) -> VolumeInfo {
         id: ok.then(|| format!("{:04X}-{:04X}", serial >> 16, serial & 0xFFFF)),
         name: if ok { text(&label) } else { None },
         filesystem: if ok { text(&fs) } else { None },
+        // SAFETY: wide is a NUL-terminated drive root.
+        removable: unsafe { GetDriveTypeW(wide.as_ptr()) } == 2,
         total_bytes: total,
         free_bytes: free,
         reader: None,

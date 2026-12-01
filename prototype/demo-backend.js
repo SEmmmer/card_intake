@@ -741,15 +741,29 @@
     { id: "0x0001", offset: 72, size: 1, count: 1, raw: "01", preview: "1", status: "documented", fields: [["Image size","Large"]], source: "Demo mapping" },
     { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
   ];
+  var writtenProfiles = new Set();
   /* ---------- The app's commands ---------- */
   function invoke(command, args) {
     args = args || {};
     switch (command) {
       case "current_profiles": return Promise.resolve([copy(demoProfile)]);
+      case "profile_write_targets":
+        return Promise.resolve(roots.map(function (root) {
+          return {root: root, id: reports[root].volume.id, serial: null, label: reports[root].volume.name || "Demo card"};
+        }));
+      case "write_current_profile": {
+        var target = args.target, selection = args.selection;
+        if (!roots.includes(target.root) || reports[target.root].volume.id !== target.id) return Promise.reject("The selected card changed.");
+        if (selection.key !== demoProfile.key || selection.digest !== "demo" || selection.source !== demoProfile.source) return Promise.reject("Refresh the demo profile.");
+        var path = target.root.replace(/[\\/]+$/, "") + "/" + demoProfile.source;
+        var status = writtenProfiles.has(target.id) ? "identical" : "written";
+        writtenProfiles.add(target.id);
+        return Promise.resolve({status:status, path:path, check:{bytes:demoProfile.size, xxh64:"9acde0afe5b77fed"}});
+      }
       case "read_current_profile":
         return Promise.resolve({ profile: { source: demoProfile.source, size: demoProfile.size, model: "Demo camera", kind: "Camera settings",
           fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: demoProfile.path, mapping_path: "Demo/profile/mapping.json",
-          digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+          card_source: demoProfile.source, digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
       case "confirm_profile_mapping": {
         var change = args.confirmation, row = demoEntries.find(function (r) { return r.offset === change.offset; });
         if (!row || change.digest !== "demo") return Promise.reject("Unknown demo entry.");

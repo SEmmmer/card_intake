@@ -5,6 +5,7 @@ mod decode;
 pub mod library;
 mod mapping;
 mod records;
+pub mod restore;
 pub(crate) use archive::{archive, archive_digest, existing_archive};
 
 use crate::copies::{self, CopyFile};
@@ -259,6 +260,12 @@ pub(crate) fn capture(
                 request.camera_serial.as_deref(),
             );
             archive::publish(cache, &relative, &source, &digest, true, cancel)?;
+            restore::remember_source(
+                cache,
+                relative.strip_prefix("current").unwrap(),
+                &digest,
+                &profile.source,
+            )?;
             Some(cache.join(relative))
         } else {
             None

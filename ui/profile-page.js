@@ -9,6 +9,8 @@ window.mountIntakePages = function (api) {
   const scrollPositions = {};
   let active, files = [], key = "", view = null, page = 0, revision = 0, dirty = true;
   let before = "", difference = null;
+  let targets = [], picked = "", checking = false, checked = false, targetError = "";
+  let writing = false, writeResult = null;
 
   function activate(id) {
     if (!pages.includes(id)) id = "intake";
@@ -23,7 +25,7 @@ window.mountIntakePages = function (api) {
       $("page-" + name).hidden = !chosen;
     });
     scroll.scrollTop = scrollPositions[id] || 0;
-    if (id === "profiles") refresh(false);
+    if (id === "profiles") { refresh(false); pollTargets(); }
   }
   pages.forEach((id, i) => {
     const tab = $("tab-" + id);
@@ -87,6 +89,7 @@ window.mountIntakePages = function (api) {
       }
       view = data; dirty = false; page = 0;
       renderOverview();
+      renderWrite();
       renderRows();
       $("profile-content").hidden = false;
       message(compareError);
@@ -98,6 +101,74 @@ window.mountIntakePages = function (api) {
   }
   function pairs(items) {
     return items.map(([k,v]) => '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
+  }
+  function targetId(t) { return JSON.stringify([t.root,t.id,t.serial]); }
+  function chosenTarget() { return targets.length === 1 ? targets[0] : targets.find(t => targetId(t) === picked); }
+  function writeScope(target) { return JSON.stringify([key,view?.digest,view?.card_source,target && targetId(target)]); }
+
+  async function pollTargets() {
+    if (active !== "profiles" || !invoke || checking || writing) return;
+    if (api.busy()) { renderWrite(); return; }
+    checking = true;
+    try {
+      const next = await invoke("profile_write_targets");
+      if (!checked || targetError || JSON.stringify(next) !== JSON.stringify(targets)) {
+        targets = next;
+        if (!targets.some(t => targetId(t) === picked)) picked = "";
+        const select = $("profile-target");
+        select.replaceChildren();
+        if (targets.length !== 1) select.add(new Option(targets.length ? "Choose a card" : "No card detected",""));
+        for (const t of targets) select.add(new Option(t.label + " · " + t.root,targetId(t)));
+        select.value = targets.length === 1 ? targetId(targets[0]) : picked;
+      }
+      targetError = "";
+    } catch (e) {
+      targets = []; picked = ""; targetError = String(e);
+      $("profile-target").replaceChildren(new Option("Card list unavailable",""));
+    } finally {
+      checking = false; checked = true; renderWrite();
+    }
+  }
+
+  function renderWrite() {
+    const target = chosenTarget(), busy = api.busy();
+    if (writeResult?.scope !== writeScope(target)) writeResult = null;
+    const conflict = !!writeResult?.existing;
+    $("profile-target").disabled = writing || targets.length < 2;
+    $("profile-write").disabled = busy || writing || conflict || !target || !view?.card_source;
+    $("profile-conflict").hidden = !conflict || writing;
+    $("profile-replace").disabled = busy;
+    $("profile-destination").textContent = target && view?.card_source ? api.importedPath(target.root,view.card_source) : "";
+    const status = writing ? "Writing and verifying the profile…" : writeResult?.message || (
+      !view ? "" : !view.card_source ? "Import the original card to record the destination for this version."
+      : busy ? "Waiting for the current job to finish." : targetError ? "Couldn't list cards. " + targetError
+      : !checked ? "Checking card readers…" : !targets.length ? "Insert a camera card to write this profile."
+      : !target ? "Choose which card to write to." : "");
+    if ($("profile-write-status").textContent !== status) $("profile-write-status").textContent = status;
+  }
+
+  async function writeProfile(replacing) {
+    const card = chosenTarget(), scope = writeScope(card);
+    if (!view?.card_source || !card || writing || api.busy()) return;
+    const replace = replacing && writeResult?.scope === scope ? writeResult.existing : null;
+    if (replacing && !replace) return;
+    const selection = { key, digest:view.digest, source:view.card_source, replace };
+    const target = {root:card.root,id:card.id,serial:card.serial ?? null};
+    writing = true; writeResult = null;
+    api.profileWriting(true); renderWrite();
+    try {
+      const result = await invoke("write_current_profile",{selection,target});
+      if (result.status === "conflict") {
+        writeResult = {scope, existing:result.existing, message:"A different file is already on the card at " + result.path +
+          " (" + fmt(result.existing.bytes) + " bytes, xxHash64 " + result.existing.xxh64 + ")."};
+      } else {
+        writeResult = {scope, message:(result.status === "identical" ? "Already identical. " : "Written. ") +
+          "Verified " + fmt(result.check.bytes) + " bytes on the card · xxHash64 " + result.check.xxh64};
+      }
+    } catch (e) { writeResult = {scope,message:"Couldn't write this profile. " + e}; }
+    finally {
+      writing = false; api.profileWriting(false); renderWrite(); pollTargets();
+    }
   }
   function backupPath(digest) {
     if (!digest) return "";
@@ -123,7 +194,7 @@ window.mountIntakePages = function (api) {
     const facts = [["File", baseName(p.source)], ...fields, ["File size", fmt(p.size) + " bytes"]];
     if (p.modified) facts.push(["Local copy updated", String(p.modified).replace("T"," ").replace(/\.\d+$/,"")]);
     if (!raw) facts.push(["Record layout", fmt(view.total) + " entries · " + fmt(view.sections.length) + " sections"]);
-    const paths = [["On card",p.source],["Current on this computer",view.path]];
+    const paths = [["On card",view.card_source || "Original card path unavailable"],["Current on this computer",view.path]];
     const backup = backupPath(view.digest);
     if (backup) paths.push(["NAS backup",backup]);
     if (view.digest) paths.push(["SHA-256",view.digest]);
@@ -248,7 +319,13 @@ window.mountIntakePages = function (api) {
     });
   }
 
-  $("profile-refresh").addEventListener("click",() => refresh(true));
+  $("profile-refresh").addEventListener("click",() => { refresh(true); pollTargets(); });
+  $("profile-target").addEventListener("change",e => { picked=e.target.value; renderWrite(); });
+  $("profile-write").addEventListener("click",() => writeProfile(false));
+  $("profile-replace").addEventListener("click",() => writeProfile(true));
+  $("profile-keep").addEventListener("click",() => {
+    writeResult={scope:writeScope(chosenTarget()),message:"Kept the file on the card."}; renderWrite();
+  });
   $("profile-files").addEventListener("change",e => load(e.target.value,0));
   $("profile-compare").addEventListener("change",e => { before=e.target.value; load(key,view.section); });
   $("profile-section").addEventListener("change",e => load(key,Number(e.target.value)));
@@ -258,7 +335,7 @@ window.mountIntakePages = function (api) {
   $("profile-prev").addEventListener("click",() => { page--; renderRows(); });
   $("profile-next").addEventListener("click",() => { page++; renderRows(); });
   activate(location.hash.slice(1));
-  return { currentChanged() {
+  return { pollTargets, currentChanged() {
     dirty=true;
     if (active==="profiles") {
       if (document.querySelector(".prof-row[open] form")) message("A new profile was cached. Refresh to inspect it.");

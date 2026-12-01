@@ -26,7 +26,7 @@ pub struct Cached {
     pub size: u64,
 }
 
-fn identity(key: &Path) -> Option<(PathBuf, &'static str, Option<String>)> {
+pub(super) fn identity(key: &Path) -> Option<(PathBuf, &'static str, Option<String>)> {
     let mut tail = key.components();
     tail.next()?;
     for candidate in [key, tail.as_path()] {
@@ -100,6 +100,8 @@ pub struct Row {
 #[derive(Debug, Serialize)]
 pub struct View {
     pub profile: Profile,
+    /// Exact card-relative destination recorded when these bytes were imported.
+    pub card_source: Option<PathBuf>,
     pub path: PathBuf,
     pub mapping_path: PathBuf,
     pub reference_license: &'static str,
@@ -257,6 +259,7 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         mapping_path: root.join("mapping.json"),
         reference_license: include_str!("mapping/LICENSE-camset.txt"),
         profile,
+        card_source: None,
         digest: String::new(),
         layout: String::new(),
         sections: Vec::new(),
@@ -268,6 +271,9 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         raw_pages: 0,
     };
     if view.profile.size > MAX_DECODE {
+        view.digest =
+            super::archive::fingerprint(&mut file, &std::sync::atomic::AtomicBool::new(false))?;
+        file.rewind().map_err(|e| e.to_string())?;
         let offset = section
             .checked_mul(RAW_SECTION)
             .ok_or("Invalid raw page.")?;

@@ -12,7 +12,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-pub(super) fn fingerprint(file: File, cancel: &AtomicBool) -> Result<String, String> {
+pub(super) fn fingerprint(file: impl Read, cancel: &AtomicBool) -> Result<String, String> {
     let mut reader = BufReader::with_capacity(64 * 1024, file);
     let mut digest = Sha256::new();
     loop {
@@ -72,7 +72,7 @@ fn reservation(root: &Path, digest: &str) -> Result<Option<PathBuf>, String> {
     Ok(Some(path))
 }
 
-fn temporary(root: &Path, relative: &Path) -> Result<tempfile::NamedTempFile, String> {
+pub(super) fn temporary(root: &Path, relative: &Path) -> Result<tempfile::NamedTempFile, String> {
     copies::inspect(root, relative)?;
     let parent = root.join(relative.parent().ok_or("Missing profile folder")?);
     fs::create_dir_all(&parent).map_err(|e| format!("{}: {e}", parent.display()))?;
