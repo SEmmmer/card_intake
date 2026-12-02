@@ -956,6 +956,184 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   font-size: 0.65em;
   margin-bottom: 2px;
 }
+.custom-fn, .custom-keys {
+  --key-accent: #a7d9d3;
+  padding: clamp(8px, 2cqw, 18px);
+}
+.custom-fn {
+  display: grid;
+  gap: clamp(10px, 2cqw, 20px);
+}
+.custom-fn h4 {
+  margin: 0 0 .4em;
+  color: var(--key-accent);
+  font-size: .84em;
+  font-weight: 600;
+}
+.custom-fn-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+.sony-screen .custom-fn-slot {
+  display: flex;
+  flex-direction: column;
+  gap: .25em;
+  min-height: clamp(44px, 7.4cqw, 71px);
+  padding: .32em .42em;
+  border: 1px solid #454c52;
+  border-radius: 4px;
+  background: #2a3035;
+}
+.custom-fn-slot small {
+  color: var(--lcdmuted);
+  font-size: .62em;
+}
+.custom-fn-slot strong, .custom-key-row strong {
+  font-size: clamp(11px, 1.9cqw, 16px);
+  font-weight: 550;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.custom-fn-slot:is(:hover,:focus), .custom-key-row.highlight {
+  background: #344e51;
+  border-color: var(--key-accent);
+}
+.custom-keys {
+  display: grid;
+  grid-template-columns: minmax(65px,17%) minmax(0,1fr);
+  column-gap: clamp(8px, 2cqw, 18px);
+}
+.custom-key-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-self: start;
+  border-right: 1px solid #43494e;
+  padding-right: .45em;
+}
+.sony-screen .custom-key-pages button {
+  padding: .35em .65em;
+  color: var(--lcdmuted);
+  border-radius: 4px;
+  font-size: .78em;
+}
+.sony-screen .custom-key-pages button[aria-pressed="true"] {
+  background: #344e51;
+  color: #def7f1;
+}
+.custom-key-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(8px, 2cqw, 20px);
+  align-items: start;
+}
+.sony-screen .custom-key-row {
+  display: grid;
+  grid-template-columns: 1.3em minmax(0, 1fr);
+  column-gap: .38em;
+  width: 100%;
+  align-items: center;
+  padding: .28em .36em;
+  border-bottom: 1px solid #41484c;
+}
+.custom-key-row i, .sony-screen .custom-key-spot {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.custom-key-row i {
+  grid-row: span 2;
+  width: 1.55em;
+  height: 1.55em;
+  margin: auto;
+  color: #d5ebe7;
+  background: #385254;
+  font-size: .7em;
+}
+.custom-key-row span, .custom-key-row strong { grid-column: 2; }
+.custom-key-row span { font-size: .75em; color: var(--lcdmuted); }
+.custom-key-drawing {
+  align-self: start;
+  position: sticky;
+  top: .5em;
+  width: 100%;
+  max-width: 270px;
+  aspect-ratio: 1.62;
+  margin: .35em auto 0;
+  isolation: isolate;
+}
+.custom-key-drawing i { position: absolute; pointer-events: none; }
+.key-outline {
+  inset: 12% 2% 3%;
+  background: #283033;
+  border: 1.5px solid #778587;
+  border-radius: 10% 13% 10% 8%;
+}
+.key-outline::before {
+  content: "";
+  position: absolute;
+  width: 28%; height: 15%; left: 27%; top: -16%;
+  border: 1.5px solid #778587;
+  border-radius: 6px 6px 0 0;
+  background: #283033;
+}
+.key-screen {
+  inset: 36% 36% 11% 7%;
+  background: #192022;
+  border: 1px solid #556367;
+  border-radius: 5%;
+}
+.key-wheel {
+  width: 19%; aspect-ratio: 1; left: 70%; top: 54%;
+  border: 2px solid #5e7070;
+  border-radius: 50%;
+}
+.custom-key-drawing.top .key-screen, .custom-key-drawing.dials .key-screen {
+  inset: 18% 47% 63% 34%;
+  border-radius: 5px;
+}
+.custom-key-drawing.top .key-wheel { width: 26%; left: 18%; top: 44%; }
+.custom-key-drawing.lens .key-outline { inset: 18% 8%; border-radius: 12% 30% 30% 12%; }
+.custom-key-drawing.lens .key-outline::before { display: none; }
+.custom-key-drawing.lens .key-screen { inset: 19% 51% 19% 20%; border-radius: 7%; }
+.custom-key-drawing.lens .key-wheel { inset: 22% 16% 22% auto; width: 12%; border-radius: 50%; }
+.sony-screen .custom-key-spot {
+  position: absolute;
+  left: var(--x); top: var(--y);
+  transform: translate(-50%,-50%);
+  width: clamp(18px, 3.3cqw, 27px);
+  aspect-ratio: 1;
+  border: 1px solid var(--key-accent);
+  color: #e8fbf7;
+  background: #334448;
+  font-size: .72em;
+}
+.sony-screen .custom-key-spot.highlight {
+  background: var(--key-accent);
+  color: #152123;
+  z-index: 1;
+}
+.custom-unplaced { grid-column: 2; margin: .8em 0 0; color: var(--lcdmuted); font-size: .76em; }
+.custom-unplaced summary { cursor: pointer; }
+@container (max-width: 470px) {
+  .custom-fn-grid { gap: 2px; }
+  .sony-screen .custom-fn-slot { padding: .25em; }
+  .custom-keys { display: block; }
+  .custom-key-pages {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border: 0;
+    border-bottom: 1px solid #43494e;
+    padding: 0 0 .4em;
+    margin-bottom: .55em;
+  }
+  .custom-key-panel { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5px; }
+  .sony-screen .custom-key-pages button { padding: .35em .45em; }
+}
 .sony-notice,
 .sony-input {
   padding: 1.35em;
@@ -1779,11 +1957,11 @@ window.sonyMenuCatalog = [
       {"name": ["Save/Load Settings", "保存/加载设置"], "mode": "both", "camera": true},
     ] },
     { name: ["Operation Customize", "操作自定义"], items: [
-      {"name": ["Custom Key/Dial Set. · Still", "自定义键/转盘设置 · 静止影像"], "mode": "both", "records": [0x0424, 0x0425, 0x0426, 0x0427, 0x0428, 0x042C, 0x042D, 0x042E, 0x042F, 0x0430, 0x0431, 0x0432, 0x0434, 0x0E63]},
-      {"name": ["Custom Key/Dial Set. · Movie", "自定义键/转盘设置 · 动态影像"], "mode": "both", "records": [0x0433, 0x043E, 0x043F, 0x0440, 0x0441, 0x0442, 0x0446, 0x0447, 0x0448, 0x0449, 0x044A, 0x044B, 0x044C, 0x044D, 0x044E, 0x0E64]},
-      {"name": ["Custom Key Setting", "自定义键设置"], "mode": "both", "records": [0x044F, 0x0450, 0x0451, 0x0452, 0x0453, 0x0456, 0x0457, 0x0459]},
-      {"name": ["Fn Menu Settings · Shooting", "Fn菜单设置 · 拍摄"], "mode": "both", "records": [0x045A, 0x0466]},
-      {"name": ["Fn Menu Settings · Playback", "Fn菜单设置 · 播放"], "mode": "both", "records": [0x13C3]},
+      {"name": ["Custom Key/Dial Set. · Still", "自定键/转盘设置 · 静止影像"], "mode": "both", "custom": "still"},
+      {"name": ["Custom Key/Dial Set. · Movie", "自定键/转盘设置 · 动态影像"], "mode": "both", "custom": "movie"},
+      {"name": ["Custom Key Setting · Playback", "自定义键设置 · 播放"], "mode": "both", "custom": "playback"},
+      {"name": ["Fn Menu Settings · Shooting", "Fn菜单设置 · 拍摄"], "mode": "both", "custom": "fn-shoot"},
+      {"name": ["Fn Menu Settings · Playback", "Fn菜单设置 · 播放"], "mode": "both", "custom": "fn-play"},
       {"name": ["DISP (Screen Display) · Still", "DISP(画面显示) · 静止影像"], "mode": "both"},
       {"name": ["DISP (Screen Display) · Movie", "DISP(画面显示) · 动态影像"], "mode": "both"},
       {"name": ["Different Set for Still/Mv", "静态/动态不同设置"], "mode": "both", "records": [0x017C, 0x017D, 0x017E, 0x017F, 0x0180, 0x0181, 0x0182]},
@@ -1792,8 +1970,8 @@ window.sonyMenuCatalog = [
       {"name": ["Zoom Ring Rotate", "变焦环旋转"], "mode": "both", "records": [0x0473]},
     ] },
     { name: ["Dial Customize", "转盘自定义"], items: [
-      {"name": ["Custom Key/Dial Set. · Still", "自定键/转盘设置 · 静止影像"], "mode": "both", "records": [0x041C, 0x041D, 0x041E, 0x041F, 0x0420, 0x0421, 0x0422, 0x0423]},
-      {"name": ["Custom Key/Dial Set. · Movie", "自定键/转盘设置 · 动态影像"], "mode": "both", "records": [0x0436, 0x0437, 0x0438, 0x0439, 0x043A, 0x043B, 0x043C, 0x043D]},
+      {"name": ["Custom Key/Dial Set. · Still", "自定键/转盘设置 · 静止影像"], "mode": "both", "custom": "still", "startSection": "dials"},
+      {"name": ["Custom Key/Dial Set. · Movie", "自定键/转盘设置 · 动态影像"], "mode": "both", "custom": "movie", "startSection": "dials"},
       {"name": ["My Dial Settings", "我的转盘设置"], "mode": "both", "records": [0x0474, 0x0477, 0x047A, 0x047D]},
       {"name": ["Av/Tv Rotate", "Av/Tv旋转"], "mode": "both", "records": [0x0481]},
       {"name": ["Function Ring(Lens)", "功能环(镜头)"], "mode": "both", "records": [0x0483]},
@@ -2072,6 +2250,180 @@ window.mountSonyModeDial = function (api) {
   render();
   return { render, code, name, options, selectMenu, memory, viaMenu: () => position === "menu" };
 };
+</script>
+<script>
+/* Physical controls and Fn positions on the ILCE-7RM6. Record IDs below are
+   read-only links to the profile decoder. An unknown assignment leaves its slot open. */
+window.sonyCustomize = (() => {
+  "use strict";
+  const banks = {
+    still:    { name: ["Still function menu", "照片功能菜单"], record: 0x045A, field: "Still", label: "照片" },
+    movie:    { name: ["Movie function menu", "视频功能菜单"], record: 0x0466, field: "Movie", label: "视频" },
+    playback: { name: ["Playback function menu", "播放功能菜单"], record: 0x13C3, field: "Playback", label: "播放" }
+  };
+  // Coordinates locate physical keys on the app's rear, top and lens diagrams.
+  // The three ID columns correspond to still, movie and playback assignments.
+  const rear1 = [
+    ["AEL Button", "AEL按钮", 89, 23, 0x0431, 0x044B, 0x0456],
+    ["AF-ON Button", "AF-ON按钮", 75, 26, 0x0432, 0x044C, null],
+    ["Custom Button 1", "C1 自定义按钮", 60, 24, 0x0424, 0x043E, 0x044F],
+    ["Custom Button 3", "C3 自定义按钮", 11, 25, 0x0426, 0x0440, 0x0451],
+    ["Custom Button 4", "C4 自定义按钮", 88, 87, 0x0427, 0x0441, 0x0452]
+  ];
+  const rear2 = [
+    ["Multi-selector center", "多选择器中央按钮", 75, 42, 0x042C, 0x0446],
+    ["Center Button", "中央按钮功能", 79, 69, 0x042D, 0x0447],
+    ["Left Button", "左按钮功能", 69, 69, 0x042E, 0x0448],
+    ["Right Button", "右按钮功能", 89, 69, 0x042F, 0x0449],
+    ["Down Button", "下按钮", 79, 83, 0x0430, 0x044A]
+  ];
+  const playbackFn = ["Fn Button", "Fn按钮功能", 78, 51, null, null, 0x0459];
+  const top = [
+    ["MOVIE Button", "MOVIE按钮", 81, 30, 0x0433, 0x044D, 0x0457],
+    ["Custom Button 2", "C2 自定义按钮", 62, 34, 0x0425, 0x043F, 0x0450],
+    ["Illumination Button", "照明按钮", 72, 50, null, null, null]
+  ];
+  const lens = [["Focus Hold Button", "对焦保持按钮", 48, 49, 0x0434, 0x044E]];
+  const wheels = [
+    ["Front dial", "前转盘", 81, 25, 0x041C, 0x0436],
+    ["Rear Dial L", "后转盘 L", 57, 52, 0x041E, 0x0438],
+    ["Rear Dial R", "后转盘 R", 84, 56, 0x0420, 0x043A],
+    ["Control Wheel", "控制拨轮", 75, 82, 0x0422, 0x043C]
+  ];
+
+  function observation(record, field) {
+    if (!field) return { assignment:true };
+    const [alias, raw] = field;
+    const suffix = " (α1 II reference)";
+    const crossBody = raw.endsWith(suffix);
+    return {
+      assignment:true, alias, reading: crossBody ? raw.slice(0, -suffix.length) : raw,
+      origin: crossBody ? "reference" : record.origin, recordId: record.id
+    };
+  }
+  function fnBank(bank, readings, stillSlots) {
+    const spec = banks[bank];
+    const record = readings.get(spec.record)?.[0];
+    const slots = Array.from({ length: 12 }, (_, i) => {
+      const col = i % 6 + 1;
+      const en = "Fn Menu (" + spec.field + "): " + (i < 6 ? "Upper " : "Lower ") + col;
+      const zh = spec.label + " Fn · " + (i < 6 ? "上排 " : "下排 ") + col;
+      // Unknown codes can produce sparse fields, so place by the decoded slot name.
+      const field = record?.fields.find(([n]) => n === en || n === en + " · element " + (i + 1));
+      const slot = { name:[en, zh], ...observation(record, field) };
+      if (bank === "movie" && slot.reading === "Follow Fnct Menu") slot.follows = stillSlots[i];
+      return slot;
+    });
+    return { bank, name:spec.name, children:slots };
+  }
+  function keySection(id, name, physical, column, readings) {
+    return { id, name, children:physical.map(([en, zh, x, y, ...ids]) => {
+      const record = readings.get(ids[column])?.[0];
+      const slot = { name:[en, zh], point:[x, y], ...observation(record, record?.fields[0]) };
+      if (slot.reading === "Follow Custom") {
+        if (column === 1) {
+          const still = readings.get(ids[0])?.[0];
+          slot.follows = { name:["Still · " + en, "照片 · " + zh], ...observation(still, still?.fields[0]) };
+        } else if (column === 2) slot.followShooting = true;
+      }
+      return slot;
+    }) };
+  }
+  function dialSection(bank, readings) {
+    const still = bank === "still";
+    const entries = wheels.map(([en, zh, x, y, stillId, movieId]) => {
+      const first = still ? stillId : movieId;
+      // The movie template labels its two storage banks as M/other. Their exact
+      // correspondence to this camera's flexible/auto modes is unverified.
+      const labels = still ? [["M mode","M 模式"],["Other modes","其他模式"]]
+        : [["Movie assignment 1","视频分配 1"],["Movie assignment 2","视频分配 2"]];
+      const children = labels.map((name, i) => {
+        const record = readings.get(first + i)?.[0];
+        return { name, ...observation(record, record?.fields[0]) };
+      });
+      return { name:[en, zh], point:[x, y], children };
+    });
+    const flag = readings.get(still ? 0x0E63 : 0x0E64)?.[0];
+    const name = still ? ["Separate M mode and other modes", "将 M 模式和其他模式分开"]
+      : ["Separate flexible exposure and intelligent auto", "将灵活曝光模式和智能自动模式分开"];
+    entries.push({ name, ...observation(flag, flag?.fields[0]) });
+    return { id:"dials", name:["Dial / wheel","转盘/拨轮"], children:entries };
+  }
+  function sections(kind, readings) {
+    if (kind === "fn-shoot") {
+      const still = fnBank("still", readings);
+      return [still, fnBank("movie", readings, still.children)];
+    }
+    if (kind === "fn-play") return [fnBank("playback", readings)];
+    const play = kind === "playback";
+    const column = { still:0, movie:1, playback:2 }[kind];
+    const groups = play
+      ? [keySection("rear", ["Rear","后侧"], [...rear1, playbackFn], column, readings)]
+      : [keySection("rear1", ["Rear 1","后侧1"], rear1, column, readings),
+         keySection("rear2", ["Rear 2","后侧2"], rear2, column, readings)];
+    groups.push(keySection("top", ["Top","上侧"], top, column, readings));
+    if (!play) {
+      groups.push(keySection("lens", ["Lens","镜头"], lens, column, readings), dialSection(kind, readings));
+    }
+    // The α1 II template has a C5. The α7R VI documents C1–C4 and a separate light button.
+    const c5 = readings.get([0x0428, 0x0442, 0x0453][column])?.[0];
+    if (c5) groups.push({ id:"unplaced", name:["Unplaced reference","未归位的参考记录"],
+      children:[{ name:["C5 on reference body","参考机型的 C5"], ...observation(c5, c5.fields[0]) }] });
+    return groups;
+  }
+
+  function render(node, pages, api) {
+    const { esc, title, l, assignment, row } = api;
+    const entries = [];
+    const buttons = (slots, format) => slots.map((slot, i) => {
+      const index = entries.push(slot) - 1;
+      return format(slot, i, index);
+    }).join("");
+    let html;
+    let pageNumber;
+    if (pages[0].bank) {
+      html = '<div class="custom-fn">' + pages.map(page =>
+        '<section aria-label="' + esc(title(page.name)) + '"><h4>' + esc(title(page.name)) + '</h4>' +
+        '<div class="custom-fn-grid">' + buttons(page.children, (slot, i, index) => {
+          const value = assignment(slot);
+          return '<button type="button" class="custom-fn-slot" data-area="entry" data-index="' + index +
+            '" aria-label="' + esc(title(slot.name) + " · " + value + (slot.follows ? l(" · follows still", " · 沿用照片") : "")) + '"><small>' +
+            l(i < 6 ? "Upper " : "Lower ", i < 6 ? "上" : "下") + (i % 6 + 1) +
+            (slot.follows ? l(" · Still", " · 沿用照片") : slot.origin === "reference" ? l(" · Ref.", " · 参考") : "") +
+            '</small><strong>' + esc(value) + '</strong></button>';
+        }) + '</div></section>').join("") + '</div>';
+    } else {
+      const parts = pages.filter(p => p.id !== "unplaced");
+      const page = parts.find(p => p.id === (node.selectedSection || node.startSection)) || parts[0];
+      pageNumber = (parts.indexOf(page) + 1) + " / " + parts.length;
+      const pageButtons = parts.map((p, i) => '<button type="button" data-area="keypage" data-index="' + i +
+        '" aria-pressed="' + (p === page) + '">' + esc(title(p.name)) + '</button>').join("");
+      const list = buttons(page.children, (slot, i, index) => {
+        const keyName = title(slot.name);
+        return '<button type="button" class="custom-key-row" data-area="entry" data-index="' + index + '">' +
+          (slot.point ? '<i>' + (i + 1) + '</i>' : '') + '<span>' + esc(keyName) +
+          (slot.follows ? l(" · Still", " · 沿用照片") : slot.origin === "reference" ? l(" · Ref.", " · 参考") : "") +
+          '</span><strong>' + esc(assignment(slot)) + '</strong></button>';
+      });
+      const view = page.id.startsWith("rear") ? "rear" : page.id;
+      const spots = page.children.map((slot, i) => !slot.point ? "" :
+        '<button type="button" class="custom-key-spot" data-area="keyspot" data-index="' + i +
+        '" style="--x:' + slot.point[0] + '%;--y:' + slot.point[1] + '%" aria-label="' +
+        esc(title(slot.name)) + '" title="' + esc(title(slot.name)) + '">' + (i + 1) + '</button>').join("");
+      html = '<div class="custom-keys"><nav class="custom-key-pages" aria-label="' + l("Button location","按键部位") +
+        '">' + pageButtons + '</nav><div class="custom-key-panel"><div class="custom-key-list" aria-label="' +
+        esc(title(page.name)) + '">' + list + '</div><div class="custom-key-drawing ' + view + '" role="group" aria-label="' +
+        esc(title(page.name) + l(" controls","键位示意")) + '"><i class="key-outline"></i><i class="key-screen"></i>' +
+        '<i class="key-wheel"></i>' + spots + '</div></div>';
+      const extra = pages.find(p => p.id === "unplaced");
+      if (extra) html += '<details class="custom-unplaced"' + (node.unplacedOpen ? " open" : "") + '><summary>' +
+        esc(title(extra.name)) + '</summary>' + buttons(extra.children, (slot, i, index) => row(slot, index, "entry")) + '</details>';
+      html += '</div>';
+    }
+    return { html, entries, pageNumber };
+  }
+  return { sections, render };
+})();
 </script>
 <script>
 /* The offline LCD follows the α7R VI tab → group → item → value navigation. */
@@ -2452,12 +2804,44 @@ window.mountSonyScreen = function (host, api) {
     conflict: ["Conflicting local annotation", "有冲突的本地标注"],
     memory: ["Matches global encoding · unverified", "与全局编码吻合 · 待核实"]
   };
+  const shortcutNames = {
+    "Not set":"未设定", "Follow Fnct Menu":"遵照照片功能菜单", "Follow Custom":"遵照自定义",
+    "SteadyShot":"防抖", "Face Memory":"人脸登记", "Image Quality Settings":"影像质量设置",
+    "Anti-flicker Shoot.":"防闪烁拍摄", "Wireless Flash":"无线闪光", "Regist. Face Priority":"已登记人脸优先",
+    "Rec. Media Settings":"记录媒体设置", "Send":"发送", "Playback Filter Condition":"播放筛选条件",
+    "FTP Trans. (This Img.)":"FTP传输（此影像）", "Play Set of Multi Media":"多媒体播放设置",
+    "Display as Group":"按组显示", "Pre-Capture":"预拍摄", "ISO AUTO Min. SS":"ISO AUTO最低快门速度",
+    "Ext. Flash Firing Set.":"外置闪光灯闪光设置", "Switch Silent Mode":"切换静音模式",
+    "Focus Standard":"对焦标准", "Zebra Display Select":"切换斑马线显示", "Recog. Target Select":"识别目标选择",
+    "Subject Recog in AF":"AF时的被摄体识别", "Recall Custom hold 1":"调出自定义保持 1",
+    "Reg. AF Area+AF On":"已注册AF区域+AF开启", "Anti-flicker Tv Scan":"防闪烁快门扫描",
+    "APS-C S35/Full Frame":"APS-C S35/全画幅", "Zoom Operation (W)":"变焦操作（广角）",
+    "Zoom Operation (T)":"变焦操作（远摄）", "Var. Shutter Select":"可变快门选择",
+    "Av/Tv (Av in M mode)":"Av/Tv（M 模式为 Av）", "Av/Tv (Tv in M mode)":"Av/Tv（M 模式为 Tv）",
+    "On (ticked)":"开", "Off (unticked)":"关", "Function Menu":"功能菜单", "White Balance":"白平衡"
+  };
+  const catalogNames = new Map(catalog.flatMap(t => t.groups.flatMap(g => g.items.map(i => i.name))));
+  function assignment(slot) {
+    if (slot.follows?.reading !== undefined) return assignment(slot.follows);
+    if (slot.followShooting) return l("Follow still/movie assignment", "沿用拍摄时的分配");
+    if (slot.children) {
+      const [first, second] = slot.children;
+      if (first.reading !== undefined && first.reading === second.reading) return assignment(first);
+      if (first.reading !== undefined || second.reading !== undefined) return l("View assignments","查看分配");
+    }
+    if (slot.reading === undefined) return l("Unidentified","待解读");
+    const raw = slot.reading;
+    if (language !== "zh") return raw;
+    if (raw.startsWith("Unmapped shortcut (")) return raw.replace("Unmapped shortcut", "待解读的快捷功能");
+    return shortcutNames[raw] || names[raw] || catalogNames.get(raw) || value(raw);
+  }
   let indexed, byId = new Map(), byName = new Map();
-  function evidence(item) {
-    if (dial.memory() || (!item.records && !item.controls && !item.localNames)) return [];
+  const customPages = new Map();
+  function indexReadings() {
     const menu = api.menu();
     if (indexed !== menu) {
       indexed = menu; byId = new Map(); byName = new Map();
+      customPages.clear();
       for (const r of menu?.readings || []) {
         const local = r.origin === "local" || r.origin === "conflict";
         const map = local ? byName : byId, key = local ? r.fields[0][0].toLowerCase() : r.id;
@@ -2465,6 +2849,10 @@ window.mountSonyScreen = function (host, api) {
         map.get(key).push(r);
       }
     }
+  }
+  function evidence(item) {
+    if (dial.memory() || (!item.records && !item.controls && !item.localNames)) return [];
+    indexReadings();
     const rows = (item.records || []).flatMap(id => byId.get(id) || []);
     for (const name of [...(item.controls || []), ...(item.localNames || [])]) {
       for (const r of byName.get(name.toLowerCase()) || []) {
@@ -2486,6 +2874,19 @@ window.mountSonyScreen = function (host, api) {
     return saved;
   }
   function children(item) {
+    if (item.custom) {
+      if (dial.memory()) return [];
+      indexReadings();
+      if (!customPages.has(item.custom)) {
+        const pages = window.sonyCustomize.sections(item.custom, byId);
+        for (const page of pages) {
+          page.customParent = item.custom;
+          page.parentName = item.name;
+        }
+        customPages.set(item.custom, pages);
+      }
+      return customPages.get(item.custom);
+    }
     if (item.memoryPreview) return memoryRows(dial.memory());
     if (item.recordsToShow) return item.recordsToShow.flatMap(r => r.fields.map(([n,v]) => {
       const crossBody = v.endsWith(" (α1 II reference)");
@@ -2550,13 +2951,15 @@ window.mountSonyScreen = function (host, api) {
       const c = api.control(item.control);
       return !c || unidentified(c.value) ? "gap" : c.choices.length || c.range || c.text_limit ? "edit" : "read";
     }
-    if (item.children || item.controls?.length || item.records || item.localNames) {
+    if (item.custom || item.children || item.controls?.length || item.records || item.localNames) {
       const states = children(item).map(state);
       return ["edit","read","hint","gap"].find(s => states.includes(s)) || (item.camera ? "camera" : "gap");
     }
     return item.camera ? "camera" : "gap";
   }
   function display(item) {
+    if (item.custom) return "›";
+    if (item.assignment) return assignment(item);
     if (item.shootMode)
       return dial.memory()
         ? dial.name(dial.code())
@@ -2577,7 +2980,9 @@ window.mountSonyScreen = function (host, api) {
     return !item.control && kids.length === 1 && kids[0].control ? { ...kids[0], name: item.name } : item;
   }
   function openItem(item, returnArea, returnIndex) {
-    const entry = actionable(item);
+    const entry = item.customParent && item.id !== "unplaced"
+      ? { name:item.parentName, custom:item.customParent, selectedSection:item.id, initialBank:item.bank }
+      : actionable(item);
     stack.push({ ...entry, returnArea, returnIndex });
     focusArea = "entry";
     render(true);
@@ -2826,7 +3231,7 @@ window.mountSonyScreen = function (host, api) {
       for (const [gi, g] of groups(id).entries()) {
         const visit = (item, path) => {
           const eligible = !gaps || ["gap","hint"].includes(state(item));
-          const terms = [...item.name, ...g.name, ...(item.controls || []), display(item)];
+          const terms = [...item.name, ...g.name, ...(item.controls || []), item.alias || "", item.reading || "", display(item)];
           if (item.recordId !== undefined) terms.push("0x" + item.recordId.toString(16).padStart(4,"0"));
           const match = query && terms.some(t => String(t).toLowerCase().includes(query));
           if (eligible && (match || (!query && item.recordsToShow))) {
@@ -2882,7 +3287,7 @@ window.mountSonyScreen = function (host, api) {
     const scrollContext = {
       groups: mode + "/" + tab,
       items: mode + "/" + tab + "/" + group,
-      entry: JSON.stringify([mode, dial.code(), tab, group, stack.map((n) => n.name)])
+      entry: JSON.stringify([mode, dial.code(), tab, group, stack.map(n => [n.name, n.selectedSection])])
     };
     const focused = document.activeElement;
     const keepFocus = !focus && host.contains(focused) && lastScrollContext.entry === scrollContext.entry;
@@ -2916,12 +3321,26 @@ window.mountSonyScreen = function (host, api) {
         )
         .join("") +
       "</nav>";
+    const inCustomization = stack.some(item => item.custom);
+    let pageNumber = inCustomization ? "" : count + " / " + total;
     let content = "";
     if (node) {
       const kids = children(node);
+      let customHtml;
+      if (node.custom) {
+        if (kids.length) {
+          const panel = window.sonyCustomize.render(node, kids, { esc, title, l, assignment, row });
+          customHtml = panel.html;
+          pageNumber = panel.pageNumber || "";
+          menuRows = panel.entries;
+        } else {
+          customHtml = '<div class="sony-notice">' +
+            l("Switch to a regular shooting mode to view the global assignments.", "请切回普通拍摄模式查看全局分配。") + '</div>';
+        }
+      }
       content =
-        '<div class="sony-detail">' +
-        (node.shootMode
+        (node.custom ? '<div class="sony-detail" data-scroll="entry">' : '<div class="sony-detail">') +
+        (customHtml !== undefined ? customHtml : node.shootMode
           ? modeMenu()
           : node.control
             ? editView(node)
@@ -2929,7 +3348,9 @@ window.mountSonyScreen = function (host, api) {
               ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
               : '<div class="sony-notice">' +
                 (node.reading !== undefined
-                  ? "<strong>" + tr(node.reading) + "</strong>" + (node.origin ? "<p>" + esc(title(origins[node.origin])) +
+                  ? "<strong>" + (node.assignment ? esc(assignment(node)) : tr(node.reading)) + "</strong>" +
+                    (node.follows ? "<p>" + l("Follows ", "沿用") + esc(title(node.follows.name)) + "</p>" : "") +
+                    (node.origin ? "<p>" + esc(title(origins[node.origin])) +
                     (node.recordId === undefined ? "" : " · 0x" + node.recordId.toString(16).toUpperCase().padStart(4,"0")) + "</p>" : "") +
                     (node.measured === undefined ? "" : "<p>" + l("Measured setting: ","机身实测对应的设置值为 ") + tr(node.measured) + "</p>")
                   : node.memoryPreview
@@ -2977,12 +3398,9 @@ window.mountSonyScreen = function (host, api) {
     host.innerHTML =
       '<div class="sony-header"><strong>' +
       esc(heading) +
-      "</strong><span>" +
-      count +
-      " / " +
-      total +
-      '</span></div><div class="sony-body">' +
-      rail +
+      "</strong>" + (pageNumber ? "<span>" + pageNumber + "</span>" : "") +
+      '</div><div class="sony-body">' +
+      (inCustomization ? "" : rail) +
       content +
       "</div>" +
       '<div class="sony-footer"><span class="sony-mode">' +
@@ -3016,7 +3434,7 @@ window.mountSonyScreen = function (host, api) {
         if (choice) choice.focus();
         else host.querySelector('[data-cmd="back"]').focus();
       } else if (node) {
-        if (host.querySelector('[data-area="entry"]')) focusAt("entry", 0);
+        if (host.querySelector('[data-area="entry"]')) focusAt("entry", node.initialBank === "movie" ? 12 : 0);
         else host.querySelector('[data-cmd="back"]').focus();
       } else if (lookup) focusAt("result", 0);
       else if (focusArea === "tab") focusAt("tab", order.indexOf(tab));
@@ -3046,6 +3464,28 @@ window.mountSonyScreen = function (host, api) {
       render(true, selected);
     }
   }
+  function selectKeyPage(index) {
+    const node = stack.at(-1);
+    const page = children(node)[index];
+    if (!page || page.id === "unplaced") return;
+    node.selectedSection = page.id;
+    render();
+    focusAt("keypage", index);
+  }
+  function highlightKey(e) {
+    const key = e.target.closest(".custom-key-row, .custom-key-spot");
+    if (!key) return;
+    for (const peer of host.querySelectorAll(".custom-key-row, .custom-key-spot")) {
+      peer.classList.toggle("highlight", peer.dataset.index === key.dataset.index);
+    }
+  }
+  host.addEventListener("focusin", highlightKey);
+  host.addEventListener("pointerover", highlightKey);
+  host.addEventListener("toggle", e => {
+    if (e.target.matches(".custom-unplaced") && host.contains(e.target) && stack.at(-1)?.custom) {
+      stack.at(-1).unplacedOpen = e.target.open;
+    }
+  }, true);
   host.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !host.contains(b)) return;
@@ -3062,7 +3502,11 @@ window.mountSonyScreen = function (host, api) {
         break;
       case "item":
       case "entry":
+      case "keyspot":
         openItem(menuRows[i], b.dataset.area, i);
+        break;
+      case "keypage":
+        selectKeyPage(i);
         break;
       case "choice":
         choose(actions[i]);
@@ -3100,6 +3544,29 @@ window.mountSonyScreen = function (host, api) {
     if (e.key === "Escape" || (e.key === "Backspace" && e.target.tagName !== "INPUT")) {
       e.preventDefault();
       back();
+      return;
+    }
+    const key = e.target.closest("button");
+    if (key?.matches(".custom-fn-slot") && ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key)) {
+      e.preventDefault();
+      const i = Number(key.dataset.index), col = i % 6;
+      const start = i - col, last = menuRows.length - 1;
+      const next = {
+        ArrowLeft:Math.max(start,i-1), ArrowRight:Math.min(start+5,i+1),
+        ArrowUp:i >= 6 ? i-6 : i, ArrowDown:i+6 <= last ? i+6 : i, Home:start, End:start+5
+      };
+      focusAt("entry", next[e.key]);
+      return;
+    }
+    if (key?.dataset.area === "keypage" && ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(e.key)) {
+      e.preventDefault();
+      const vertical = getComputedStyle(key.parentElement).flexDirection === "column";
+      if (e.key === (vertical ? "ArrowRight" : "ArrowDown")) focusAt("entry", 0);
+      else {
+        const last = host.querySelectorAll('[data-area="keypage"]').length - 1, i = Number(key.dataset.index);
+        const step = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
+        selectKeyPage(e.key === "Home" ? 0 : e.key === "End" ? last : Math.max(0, Math.min(last, i + step)));
+      }
       return;
     }
     if (e.target.tagName === "INPUT" || !e.key.startsWith("Arrow")) return;
@@ -4834,6 +5301,14 @@ window.mountIntakePages = function (api) {
     ["ISO sensitivity","Auto",["Auto","ISO 100","ISO 400","ISO 800"]],["Focus mode","AF-C",["AF-S","AF-C","MF"]],
     ["Exposure compensation","0 EV",["−1 EV","0 EV","+1 EV"]],["Grid line display","Off",["Off","On"]]
   ].map(function(c){return {name:c[0],value:c[1],choices:c[2]};});
+  var demoAssignments = [
+    {id:0x0431,origin:"reference",fields:[["Custom Key (Still): AEL Button","AE Lock Hold"]]},
+    {id:0x0432,origin:"same_model",fields:[["Custom Key (Still): AF-ON Button","AF On"]]},
+    {id:0x0424,origin:"reference",fields:[["Custom Key (Still): Custom Button 1","White Balance"]]},
+    {id:0x045A,origin:"same_model",fields:[["Fn Menu (Still): Upper 1","Creative Look"],["Fn Menu (Still): Upper 2","Metering Mode (α1 II reference)"],["Fn Menu (Still): Lower 1","White Balance"]]},
+    {id:0x0466,origin:"reference",fields:[["Fn Menu (Movie): Upper 1 · element 1","Follow Fnct Menu"],["Fn Menu (Movie): Lower 3 · element 9","SteadyShot"]]},
+    {id:0x13C3,origin:"reference",fields:[["Fn Menu (Playback): Upper 1 · element 1","Send"],["Fn Menu (Playback): Upper 4 · element 4","Rating"]]}
+  ];
   function editControls(base) {
     if (!base.version && base.digest==="demo") return demoControls;
     var saved=editedProfiles.get(base.version);
@@ -4854,7 +5329,7 @@ window.mountIntakePages = function (api) {
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:copy(demoMemories),picture_profiles:[],path:"Demo/profile/current/" + args.base.key});
+          memories:copy(demoMemories),picture_profiles:[],readings:copy(demoAssignments),path:"Demo/profile/current/" + args.base.key});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {

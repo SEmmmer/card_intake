@@ -170,7 +170,7 @@ async function app(t, network = true, options = {}) {
     }
   } };
   if (options.ledger) Object.assign(fixture.ledger, options.ledger);
-  for (const file of ['sony-menu.js','sony-mode-dial.js','sony-screen.js','sony-emulator.js','profile-page.js']) {
+  for (const file of ['sony-menu.js','sony-mode-dial.js','sony-customize.js','sony-screen.js','sony-emulator.js','profile-page.js']) {
     window.eval(fs.readFileSync(path.join(__dirname, '../../ui', file), 'utf8'));
   }
   window.eval(window.document.querySelector('script:not([src])').textContent);
@@ -525,13 +525,81 @@ test('the menu keeps references and conflicting annotations read-only and scoped
   assert.match(detail(),/-2.7 EV.*有冲突.*0x0359.*0 EV/);
   assert.equal(a.$('[data-area="choice"]'),null);
   result('0x0416').click();assert.match(detail(),/α1 II 参考.*0x0416/);
-  result('照片 Fn · 上排 2').click();assert.match(detail(),/Metering Mode.*α1 II 参考.*0x045A/);
+  result('照片 Fn · 上排 2').click();assert.match(detail(),/测光模式.*α1 II 参考.*0x045A/);
   result('手动膝点').click();assert.match(detail(),/95%/);
   a.$('[data-detent="1"]').click();
   assert.equal(result('0x0416'),null);
   result('与全局编码吻合').click();assert.match(detail(),/拍摄模式/);
   assert.equal(a.$('#emu-count').textContent,'0');
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_current_profile','write_edited_profile'].includes(c.command)));
+});
+
+test('custom assignments keep their body positions, Fn cell addresses and shooting banks', async t => {
+  const base={id:'keys',key:'body',digest:'fixture',label:'Studio',changes:[]};
+  const reading=(id,n,v)=>({id,origin:'reference',fields:[[n,v]]});
+  const readings=[
+    {id:0x045A,origin:'same_model',fields:[
+      ['Fn Menu (Still): Lower 2','Not set (α1 II reference)'],['Fn Menu (Still): Upper 1','Creative Look']
+    ]},
+    {id:0x0466,origin:'reference',fields:[['Fn Menu (Movie): Upper 3 · element 3','SteadyShot'],
+      ['Fn Menu (Movie): Upper 1 · element 1','Follow Fnct Menu'],['Fn Menu (Movie): Upper 2 · element 2','Follow Fnct Menu']]},
+    reading(0x13C3,'Fn Menu (Playback): Lower 6 · element 12','Image Index'),
+    reading(0x0433,'Custom Key (Still): MOVIE Button','ISO'),
+    reading(0x044D,'Custom Key (Movie): MOVIE Button','Follow Custom'),
+    reading(0x0459,'Custom Key (Playback): Fn Button','Function Menu'),
+    reading(0x0431,'Custom Key (Still): AEL Button','Recall Custom hold 1'),
+    reading(0x041C,'Front dial (M mode)','Aperture'),reading(0x041D,'Front dial (other modes)','ISO'),
+    reading(0x0428,'Custom Key (Still): Custom Button 5','Not set')
+  ];
+  const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
+    open_profile_emulator:async()=>({versions:[base],controls:[],readings,memories:[]})}});
+  const $=a.$, host=()=>$('#emu-screen');
+  const all=selector=>Array.from(host().querySelectorAll(selector));
+  const button=(area,txt)=>all('[data-area="'+area+'"]').find(x=>x.textContent.includes(txt));
+  const press=(el,key)=>el.dispatchEvent(new a.window.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  const back=()=>host().querySelector('[data-cmd=back]').click();
+  const search=(q)=>{a.type('#emu-search',q);return all('[data-area=result]');};
+  const entries=()=>all('[data-area=entry]');
+  $('#tab-profiles').click();await settle();$('#emulator-tab').click();await settle();
+  $('[data-area=tab][aria-label="设置"]').click();
+  button('group','操作自定义').click();button('item','Fn菜单设置 · 拍摄').click();
+  assert.deepEqual(all('.custom-fn-grid').map(grid=>grid.children.length),[12,12]);
+  assert.match(entries()[0].textContent,/创意外观/);
+  assert.match(entries()[1].textContent,/待解读/);
+  assert.match(entries()[7].textContent,/未设定/);
+  assert.match(entries()[12].textContent,/沿用照片.*创意外观/);
+  assert.match(entries()[13].textContent,/遵照照片功能菜单/);
+  assert.match(entries()[14].textContent,/防抖/);
+  entries()[1].focus();press(entries()[1],'ArrowDown');
+  assert.equal(a.window.document.activeElement,entries()[7]);
+  press(entries()[7],'ArrowDown');assert.equal(a.window.document.activeElement,entries()[13]);
+  press(entries()[13],'ArrowRight');assert.equal(a.window.document.activeElement,entries()[14]);
+  entries()[14].click();assert.match($('.sony-detail').textContent,/防抖.*0x0466/);
+  back();assert.equal(a.window.document.activeElement,entries()[14]);
+  back();button('item','Fn菜单设置 · 播放').click();assert.equal(entries().length,12);
+  assert.match(entries()[11].textContent,/影像索引/);back();
+  button('item','自定键/转盘设置 · 静止影像').click();
+  assert.equal(button('keypage','后侧1').getAttribute('aria-pressed'),'true');
+  assert.ok(button('entry','AEL按钮'));assert.equal(all('.custom-key-spot').length,5);
+  all('.custom-key-spot')[0].click();assert.match($('.sony-detail').textContent,/0x0431/);back();
+  assert.equal(a.window.document.activeElement,all('.custom-key-spot')[0]);
+  button('keypage','上侧').click();assert.match(button('entry','MOVIE').textContent,/ISO/);
+  assert.match(button('entry','照明按钮').textContent,/待解读/);
+  assert.equal(all('.custom-key-row').some(b=>b.textContent.includes('C5')),false);
+  assert.match(all('.custom-unplaced')[0].textContent,/参考机型的 C5/);
+  back();button('item','自定键/转盘设置 · 动态影像').click();button('keypage','上侧').click();
+  assert.match(button('entry','MOVIE').textContent,/沿用照片.*ISO/);back();
+  button('item','自定义键设置 · 播放').click();
+  assert.ok(button('entry','Fn按钮'));assert.equal(button('keypage','镜头'),undefined);
+  back();button('group','转盘自定义').click();button('item','自定键/转盘设置 · 静止影像').click();
+  assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
+  button('entry','前转盘').click();assert.ok(button('entry','M 模式'));assert.ok(button('entry','其他模式'));
+  back();assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
+  assert.equal(search('0x0433').some(b=>b.textContent.includes('动态影像')),false);
+  assert.ok(search('0x0428').length);
+  $('[data-detent="1"]').click();assert.equal(search('0x0433').length,0);
+  assert.equal($('#emu-count').textContent,'0');
+  assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_edited_profile'].includes(c.command)));
 });
 
 test('Creative Look edits reach the selected look and registered shooting memories stay in their own mode', async t => {

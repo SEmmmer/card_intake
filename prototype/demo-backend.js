@@ -759,6 +759,14 @@
     ["ISO sensitivity","Auto",["Auto","ISO 100","ISO 400","ISO 800"]],["Focus mode","AF-C",["AF-S","AF-C","MF"]],
     ["Exposure compensation","0 EV",["−1 EV","0 EV","+1 EV"]],["Grid line display","Off",["Off","On"]]
   ].map(function(c){return {name:c[0],value:c[1],choices:c[2]};});
+  var demoAssignments = [
+    {id:0x0431,origin:"reference",fields:[["Custom Key (Still): AEL Button","AE Lock Hold"]]},
+    {id:0x0432,origin:"same_model",fields:[["Custom Key (Still): AF-ON Button","AF On"]]},
+    {id:0x0424,origin:"reference",fields:[["Custom Key (Still): Custom Button 1","White Balance"]]},
+    {id:0x045A,origin:"same_model",fields:[["Fn Menu (Still): Upper 1","Creative Look"],["Fn Menu (Still): Upper 2","Metering Mode (α1 II reference)"],["Fn Menu (Still): Lower 1","White Balance"]]},
+    {id:0x0466,origin:"reference",fields:[["Fn Menu (Movie): Upper 1 · element 1","Follow Fnct Menu"],["Fn Menu (Movie): Lower 3 · element 9","SteadyShot"]]},
+    {id:0x13C3,origin:"reference",fields:[["Fn Menu (Playback): Upper 1 · element 1","Send"],["Fn Menu (Playback): Upper 4 · element 4","Rating"]]}
+  ];
   function editControls(base) {
     if (!base.version && base.digest==="demo") return demoControls;
     var saved=editedProfiles.get(base.version);
@@ -779,7 +787,7 @@
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:copy(demoMemories),picture_profiles:[],path:"Demo/profile/current/" + args.base.key});
+          memories:copy(demoMemories),picture_profiles:[],readings:copy(demoAssignments),path:"Demo/profile/current/" + args.base.key});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {

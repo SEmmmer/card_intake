@@ -445,6 +445,184 @@
   font-size: 0.65em;
   margin-bottom: 2px;
 }
+.custom-fn, .custom-keys {
+  --key-accent: #a7d9d3;
+  padding: clamp(8px, 2cqw, 18px);
+}
+.custom-fn {
+  display: grid;
+  gap: clamp(10px, 2cqw, 20px);
+}
+.custom-fn h4 {
+  margin: 0 0 .4em;
+  color: var(--key-accent);
+  font-size: .84em;
+  font-weight: 600;
+}
+.custom-fn-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+.sony-screen .custom-fn-slot {
+  display: flex;
+  flex-direction: column;
+  gap: .25em;
+  min-height: clamp(44px, 7.4cqw, 71px);
+  padding: .32em .42em;
+  border: 1px solid #454c52;
+  border-radius: 4px;
+  background: #2a3035;
+}
+.custom-fn-slot small {
+  color: var(--lcdmuted);
+  font-size: .62em;
+}
+.custom-fn-slot strong, .custom-key-row strong {
+  font-size: clamp(11px, 1.9cqw, 16px);
+  font-weight: 550;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.custom-fn-slot:is(:hover,:focus), .custom-key-row.highlight {
+  background: #344e51;
+  border-color: var(--key-accent);
+}
+.custom-keys {
+  display: grid;
+  grid-template-columns: minmax(65px,17%) minmax(0,1fr);
+  column-gap: clamp(8px, 2cqw, 18px);
+}
+.custom-key-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-self: start;
+  border-right: 1px solid #43494e;
+  padding-right: .45em;
+}
+.sony-screen .custom-key-pages button {
+  padding: .35em .65em;
+  color: var(--lcdmuted);
+  border-radius: 4px;
+  font-size: .78em;
+}
+.sony-screen .custom-key-pages button[aria-pressed="true"] {
+  background: #344e51;
+  color: #def7f1;
+}
+.custom-key-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: clamp(8px, 2cqw, 20px);
+  align-items: start;
+}
+.sony-screen .custom-key-row {
+  display: grid;
+  grid-template-columns: 1.3em minmax(0, 1fr);
+  column-gap: .38em;
+  width: 100%;
+  align-items: center;
+  padding: .28em .36em;
+  border-bottom: 1px solid #41484c;
+}
+.custom-key-row i, .sony-screen .custom-key-spot {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.custom-key-row i {
+  grid-row: span 2;
+  width: 1.55em;
+  height: 1.55em;
+  margin: auto;
+  color: #d5ebe7;
+  background: #385254;
+  font-size: .7em;
+}
+.custom-key-row span, .custom-key-row strong { grid-column: 2; }
+.custom-key-row span { font-size: .75em; color: var(--lcdmuted); }
+.custom-key-drawing {
+  align-self: start;
+  position: sticky;
+  top: .5em;
+  width: 100%;
+  max-width: 270px;
+  aspect-ratio: 1.62;
+  margin: .35em auto 0;
+  isolation: isolate;
+}
+.custom-key-drawing i { position: absolute; pointer-events: none; }
+.key-outline {
+  inset: 12% 2% 3%;
+  background: #283033;
+  border: 1.5px solid #778587;
+  border-radius: 10% 13% 10% 8%;
+}
+.key-outline::before {
+  content: "";
+  position: absolute;
+  width: 28%; height: 15%; left: 27%; top: -16%;
+  border: 1.5px solid #778587;
+  border-radius: 6px 6px 0 0;
+  background: #283033;
+}
+.key-screen {
+  inset: 36% 36% 11% 7%;
+  background: #192022;
+  border: 1px solid #556367;
+  border-radius: 5%;
+}
+.key-wheel {
+  width: 19%; aspect-ratio: 1; left: 70%; top: 54%;
+  border: 2px solid #5e7070;
+  border-radius: 50%;
+}
+.custom-key-drawing.top .key-screen, .custom-key-drawing.dials .key-screen {
+  inset: 18% 47% 63% 34%;
+  border-radius: 5px;
+}
+.custom-key-drawing.top .key-wheel { width: 26%; left: 18%; top: 44%; }
+.custom-key-drawing.lens .key-outline { inset: 18% 8%; border-radius: 12% 30% 30% 12%; }
+.custom-key-drawing.lens .key-outline::before { display: none; }
+.custom-key-drawing.lens .key-screen { inset: 19% 51% 19% 20%; border-radius: 7%; }
+.custom-key-drawing.lens .key-wheel { inset: 22% 16% 22% auto; width: 12%; border-radius: 50%; }
+.sony-screen .custom-key-spot {
+  position: absolute;
+  left: var(--x); top: var(--y);
+  transform: translate(-50%,-50%);
+  width: clamp(18px, 3.3cqw, 27px);
+  aspect-ratio: 1;
+  border: 1px solid var(--key-accent);
+  color: #e8fbf7;
+  background: #334448;
+  font-size: .72em;
+}
+.sony-screen .custom-key-spot.highlight {
+  background: var(--key-accent);
+  color: #152123;
+  z-index: 1;
+}
+.custom-unplaced { grid-column: 2; margin: .8em 0 0; color: var(--lcdmuted); font-size: .76em; }
+.custom-unplaced summary { cursor: pointer; }
+@container (max-width: 470px) {
+  .custom-fn-grid { gap: 2px; }
+  .sony-screen .custom-fn-slot { padding: .25em; }
+  .custom-keys { display: block; }
+  .custom-key-pages {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border: 0;
+    border-bottom: 1px solid #43494e;
+    padding: 0 0 .4em;
+    margin-bottom: .55em;
+  }
+  .custom-key-panel { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5px; }
+  .sony-screen .custom-key-pages button { padding: .35em .45em; }
+}
 .sony-notice,
 .sony-input {
   padding: 1.35em;
