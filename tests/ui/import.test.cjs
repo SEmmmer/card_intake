@@ -512,23 +512,30 @@ test('the menu keeps references and conflicting annotations read-only and scoped
   const controls=[{name:'Flash compensation',value:'0 EV',choices:['0 EV','+3 EV']}];
   const readings=[
     {id:0x0359,origin:'conflict',fields:[['Flash Compensation','-2.7 EV']]},
+    {id:0x0359,origin:'camera',fields:[['Exposure step','0.3 EV']]},
+    {id:0x04a3,origin:'reference',fields:[['USB Connection Mode','PC Remote']]},
     {id:0x045a,origin:'same_model',fields:[['Fn Menu (Still): Upper 1','Creative Look'],['Fn Menu (Still): Upper 2','Metering Mode (α1 II reference)']]},
     {id:0x0416,origin:'reference',fields:[['Bluetooth Function','On']]}
   ];
   const memories=[{name:'Still MR1',fields:[['Saved exposure','F4']],matches:{'Drive mode':'Single'}}];
   const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
-    open_profile_emulator:async()=>({versions:[base],controls,readings,memories,picture_details:{PP1:[['Manual knee point','95%']]}})}});
+    open_profile_emulator:async()=>({versions:[base],controls,readings,memories,picture_details:{PP1:[['Manual knee point','95%']]},
+      picture_reference_details:{PP1:[['Black level','0']]}})}});
   const result=q=>{a.type('#emu-search',q);return a.$('#emu-screen [data-area="result"]');};
   const detail=()=>a.$('.sony-detail').textContent;
   a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
-  result('0x0359').click();
+  result('-2.7 EV').click();
   assert.match(detail(),/-2.7 EV.*有冲突.*0x0359.*0 EV/);
   assert.equal(a.$('[data-area="choice"]'),null);
+  result('0.3 EV').click();assert.match(detail(),/0.3 EV/);
+  result('0x04a3').click();assert.match(detail(),/PC Remote.*α1 II 参考/);
   result('0x0416').click();assert.match(detail(),/α1 II 参考.*0x0416/);
   result('照片 Fn · 上排 2').click();assert.match(detail(),/测光模式.*α1 II 参考.*0x045A/);
   result('手动膝点').click();assert.match(detail(),/95%/);
+  result('黑电平').click();assert.match(detail(),/α1 II 参考/);
   a.$('[data-detent="1"]').click();
   assert.equal(result('0x0416'),null);
+  assert.equal(result('0x04a3'),null);
   result('与全局编码吻合').click();assert.match(detail(),/拍摄模式/);
   assert.equal(a.$('#emu-count').textContent,'0');
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_current_profile','write_edited_profile'].includes(c.command)));
@@ -686,7 +693,10 @@ test('the body dial recalls the selected medium and Shoot Mode reads each MR wit
     {name:'Still MR10 · Archive',fields:[['ISO sensitivity','ISO 800']]},
     {name:'Still MR1 · Portrait',fields:[['Saved exposure','F2.8 · 1/250 s'],['ISO sensitivity','ISO 400']]},
     {name:'Movie MR1 · Event',fields:[['Recording frame rate','60p']]},
-    {name:'Movie MR3 · Action',fields:[['Recording frame rate','120p']]}
+    {name:'Movie MR3 · Action',fields:[['Recording frame rate','120p']],
+      focus_area_limits:[{id:0x13da,origin:'unverified',fields:[['Focus Area Limit: Spot: XL','Excluded']]}]},
+    {name:'Movie MR5 · 1080p60',fields:[],observation:{registered:true,selectable:false}},
+    {name:'Movie MR6',fields:[],observation:{registered:false}}
   ];
   const a=await app(t,true,{currentProfiles:[],emulator:{saved_profile_edits:async()=>[base],
     open_profile_emulator:async()=>({versions:[base],controls,memories,picture_profiles:[]}),
@@ -710,6 +720,8 @@ test('the body dial recalls the selected medium and Shoot Mode reads each MR wit
   medium('movie');assert.equal(a.$('#emu-dial-setting').textContent,'MR1 · Event');assert.match(a.$('.sony-detail').textContent,/60p/);
   medium('sq');assert.equal(a.$('#emu-dial-setting').textContent,'MR1');assert.match(a.$('.sony-notice').textContent,/尚无/);
   medium('movie');turn('menu');assert.equal(a.window.document.querySelectorAll('[data-area=shootmode]').length,16);
+  assert.equal(byText('shootmode','MR5 · 1080p60 · 已禁用选择').disabled,true);
+  assert.equal(byText('shootmode','MR6 · 未注册').disabled,true);
   byText('shootmode','MR3 · Action').click();assert.match(a.$('.sony-detail').textContent,/120p/);
   a.$('#emu-screen [data-cmd=back]').click();assert.match(a.$('[data-area=shootmode][aria-pressed=true]').textContent,/MR3/);
   medium('still');byText('shootmode','MR10 · Archive').click();assert.match(a.$('.sony-detail').textContent,/ISO 800/);

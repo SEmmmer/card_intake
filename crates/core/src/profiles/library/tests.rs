@@ -179,7 +179,20 @@ fn confirmations_survive_reload_and_bind_to_the_layout_section_occurrence_and_ra
         name: "Menu setting".into(),
         value: "On".into(),
     };
+    let local = serde_json::json!({"version":1, "entries":{},
+        "memory_observations":{(view.digest.clone()):{"1":{"registered":true,"selectable":false}}}});
+    fs::write(
+        t.path().join("mapping.json"),
+        serde_json::to_vec(&local).unwrap(),
+    )
+    .unwrap();
     confirm(t.path(), change(&view)).unwrap();
+    let observed = read(t.path(), KEY.as_ref(), 1)
+        .unwrap()
+        .memory_observation
+        .unwrap();
+    assert!(observed.registered);
+    assert_eq!(observed.selectable, Some(false));
     let updated = read(t.path(), KEY.as_ref(), 0).unwrap();
     assert_eq!(updated.rows[0].meaning.status, Status::Unknown);
     assert_eq!(updated.rows[1].meaning.status, Status::Confirmed);

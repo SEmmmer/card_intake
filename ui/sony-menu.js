@@ -6,7 +6,7 @@ window.sonyMenuCatalog = [
     { name: ["Image Quality/Rec", "影像质量/记录"], items: [
       {"name": ["JPEG/HEIF Switch", "JPEG/HEIF切换"], "mode": "still", "controls": ["JPEG/HEIF switch"], "records": [0x01EE]},
       {"name": ["Image Quality Settings: File Format", "影像质量设置: 文件格式"], "mode": "still", "controls": ["Still image file format"]},
-      {"name": ["Image Quality Settings: RAW File Type", "影像质量设置: RAW文件类型"], "mode": "still", "controls": ["RAW file type"]},
+      {"name": ["Image Quality Settings: RAW File Type", "影像质量设置: RAW文件类型"], "mode": "still", "controls": ["RAW file type"], "records": [0x01FE, 0x020A]},
       {"name": ["Image Quality Settings: JPEG Quality", "影像质量设置: JPEG影像质量"], "mode": "still", "controls": ["JPEG/HEIF quality"], "records": [0x0200, 0x0202, 0x020C, 0x020E]},
       {"name": ["Image Quality Settings: HEIF Quality", "影像质量设置: HEIF影像质量"], "mode": "still", "controls": ["JPEG/HEIF quality"], "records": [0x0200, 0x0202, 0x020C, 0x020E]},
       {"name": ["Image Quality Settings: JPEG Image Size", "影像质量设置: JPEG影像尺寸"], "mode": "still", "controls": ["JPEG/HEIF image size"], "records": [0x0204, 0x0206, 0x0210, 0x0212]},
@@ -40,9 +40,9 @@ window.sonyMenuCatalog = [
       {"name": ["IPTC Information", "IPTC信息"], "mode": "still", "camera": true},
       {"name": ["Copyright Info", "版权信息"], "mode": "still", "camera": true},
       {"name": ["Write Serial Number", "写入序列号"], "mode": "both", "records": [0x1073]},
-      {"name": ["File Settings", "文件设置"], "mode": "movie", "records": [0x02BA, 0x02BB, 0x0B71]},
+      {"name": ["File Settings", "文件设置"], "mode": "movie", "controls": ["@movieFilename"], "records": [0x02BA, 0x02BB, 0x0B71]},
     ] },
-    { name: ["Shooting Mode", "照相模式"], items: [
+    { name: ["Shooting Mode", "照相模式"], referenceRecords: [0x02C8], items: [
       {"name": ["Exposure Ctrl Type", "曝光控制类型"], "mode": "movie", "records": [0x02C6]},
       {"name": ["Camera Set. Memory", "拍摄设置存储"], "mode": "both", "controls": ["@memories"], "records": [0x0BA3, 0x1204]},
       {"name": ["Change Title", "标题变更"], "mode": "both", "controls": ["@titles"]},
@@ -54,7 +54,7 @@ window.sonyMenuCatalog = [
       {"name": ["Shoot Mode Limit", "照相模式限制"], "mode": "movie"},
       {"name": ["Reg. Custom Shoot Set", "注册自定义拍摄设置"], "mode": "still", "records": [0x0BE7, 0x0BEB, 0x0BEF, 0x0BF3, 0x0BF7, 0x0BFB, 0x0BFF, 0x0C03, 0x0C07, 0x0C0B, 0x0C0F, 0x0C13, 0x0C17, 0x0C1B, 0x0C1F, 0x0C23, 0x0C27, 0x0C2B, 0x0C2F, 0x0C33, 0x0C37, 0x0C3B, 0x0C3F, 0x0EBA, 0x0EBE, 0x0EC2, 0x0EC6, 0x0ECA]},
     ] },
-    { name: ["Drive Mode", "拍摄模式"], items: [
+    { name: ["Drive Mode", "拍摄模式"], referenceRecords: [0x02D3], items: [
       {"name": ["Drive Mode", "拍摄模式"], "mode": "still", "controls": ["Drive mode", "Stored continuous shooting speed", "Stored single self-timer delay", "Stored continuous self-timer"], "records": [0x02CB, 0x04CF, 0x04D5, 0x04D9, 0x04DB, 0x04DD, 0x04DF, 0x04E1, 0x154F]},
       {"name": ["Drive Mode Limit", "拍摄模式限制"], "mode": "still"},
       {"name": ["Cont. Shooting Speed", "连拍速度"], "mode": "still", "controls": ["Electronic shutter continuous speed · Hi+", "Electronic shutter continuous speed · Hi", "Electronic shutter continuous speed · Mid", "Electronic shutter continuous speed · Lo"], "records": [0x02CD, 0x02CF, 0x02D1, 0x13B1]},
@@ -79,7 +79,7 @@ window.sonyMenuCatalog = [
     ] },
     { name: ["Audio Recording", "录音"], items: [
       {"name": ["Audio Recording", "录音"], "mode": "movie", "records": [0x02FF]},
-      {"name": ["Audio Rec Level", "录音音量"], "mode": "movie"},
+      {"name": ["Audio Rec Level", "录音音量"], "mode": "movie", "records": [0x0018]},
       {"name": ["Audio Out Timing", "音频输出时刻"], "mode": "movie", "records": [0x0301]},
       {"name": ["Audio NR Settings", "减少音频噪声设置"], "mode": "movie", "controls": ["Wind noise reduction"], "records": [0x0303]},
       {"name": ["Shoe Audio Set.", "MI热靴音频设置"], "mode": "movie", "records": [0x0305]},
@@ -88,9 +88,9 @@ window.sonyMenuCatalog = [
       {"name": ["Time Code Preset", "Time Code Preset"], "mode": "movie", "records": [0x0C5E, 0x0C5F, 0x0C60, 0x0C61]},
       {"name": ["User Bit Preset", "User Bit Preset"], "mode": "movie", "records": [0x0E28, 0x0E29, 0x0E2A, 0x0E2B]},
       {"name": ["Time Code Format", "Time Code Format"], "mode": "movie", "records": [0x0309, 0x159C]},
-      {"name": ["Time Code Run", "Time Code Run"], "mode": "movie"},
-      {"name": ["Time Code Make", "Time Code Make"], "mode": "movie"},
-      {"name": ["User Bit Time Rec", "User Bit Time Rec"], "mode": "movie"},
+      {"name": ["Time Code Run", "Time Code Run"], "mode": "movie", "records": [0x16AA]},
+      {"name": ["Time Code Make", "Time Code Make"], "mode": "movie", "records": [0x16A9]},
+      {"name": ["User Bit Time Rec", "User Bit Time Rec"], "mode": "movie", "records": [0x16AB]},
     ] },
     { name: ["Image Stabilization", "影像稳定"], items: [
       {"name": ["SteadyShot", "SteadyShot"], "mode": "still", "controls": ["Still-photo SteadyShot"]},
@@ -107,7 +107,7 @@ window.sonyMenuCatalog = [
     ] },
     { name: ["Shooting Display", "拍摄显示"], items: [
       {"name": ["Grid Line Display", "网格线显示"], "mode": "both", "controls": ["Grid line display"]},
-      {"name": ["Grid Line Type", "网格线类型"], "mode": "both"},
+      {"name": ["Grid Line Type", "网格线类型"], "mode": "both", "records": [0x006C]},
       {"name": ["Live View Display Set.", "实时取景显示设置"], "mode": "still", "controls": ["Live view setting effect"], "records": [0x032B, 0x032D, 0x032F, 0x0331]},
       {"name": ["Emphasized REC Display", "录制时强调显示"], "mode": "movie", "records": [0x0335]},
       {"name": ["Bright Monitoring", "亮屏显示"], "mode": "still"},
@@ -151,7 +151,7 @@ window.sonyMenuCatalog = [
       {"name": ["Spot Metering Point", "点测光点"], "mode": "both", "records": [0x0369]},
       {"name": ["AEL w/ Shutter", "快门AEL"], "mode": "still", "records": [0x036B]},
     ] },
-    { name: ["Flash", "闪光灯"], items: [
+    { name: ["Flash", "闪光灯"], referenceRecords: [0x0378, 0x13BB], items: [
       {"name": ["Flash Mode", "闪光模式"], "mode": "still", "controls": ["Flash mode"], "records": [0x036C]},
       {"name": ["Flash Comp.", "闪光补偿"], "mode": "still", "controls": ["Flash compensation"], "records": [0x036E]},
       {"name": ["Exp.comp.set", "曝光补偿设置"], "mode": "still", "records": [0x0370]},
@@ -161,16 +161,16 @@ window.sonyMenuCatalog = [
       {"name": ["Reg. Flash Shooting Set", "注册闪光灯拍摄设置"], "mode": "still", "records": [0x117D, 0x1197, 0x1199, 0x119B, 0x119D, 0x11A5, 0x11A7]},
     ] },
     { name: ["White Balance", "白平衡模式"], items: [
-      {"name": ["White Balance", "白平衡模式"], "mode": "both", "controls": ["Preset white balance", "White balance color temperature (stored)", "Auto white balance fine adjustment · amber/blue", "Auto white balance fine adjustment · green/magenta"], "records": [0x037C, 0x0BA7, 0x0BA9, 0x0BAB, 0x0C63, 0x0C65, 0x0C67, 0x0C69, 0x0C6B, 0x0C6D, 0x0C6F, 0x0C71, 0x0C73, 0x0C75, 0x0C77, 0x0C79, 0x0C81, 0x0C83, 0x0C85, 0x0C87, 0x0C89, 0x0C8B, 0x0C8D, 0x0C8F, 0x0C91, 0x0C93, 0x0C95, 0x0C97, 0x0E48, 0x0E4A, 0x0ED3, 0x0ED5, 0x0ED7, 0x0ED9, 0x0EDB, 0x0EDD, 0x0EDF, 0x0EE1, 0x0EE3, 0x0EE5, 0x0EE7, 0x0EE9, 0x0EEB, 0x0EED, 0x0EEF, 0x0EF1, 0x0EF3, 0x0EF5, 0x0EF7, 0x0EF9, 0x0EFB, 0x0EFD, 0x0F0B, 0x0F0D, 0x0F0F, 0x0F11, 0x0F13, 0x0F15, 0x0F17, 0x0F19, 0x0F1B, 0x0F1D, 0x0F1F, 0x0F21, 0x0F23, 0x0F25, 0x0F27, 0x0F29, 0x0F2B, 0x0F2D, 0x0F2F, 0x0F31, 0x0F33, 0x0F35]},
+      {"name": ["White Balance", "白平衡模式"], "mode": "both", "controls": ["Preset white balance", "White balance color temperature (stored)", "Auto white balance fine adjustment · amber/blue", "Auto white balance fine adjustment · green/magenta"], "records": [0x037C, 0x0BA7, 0x0BA9, 0x0BAB, 0x0C63, 0x0C65, 0x0C67, 0x0C69, 0x0C6B, 0x0C6D, 0x0C6F, 0x0C71, 0x0C73, 0x0C75, 0x0C77, 0x0C79, 0x0C81, 0x0C83, 0x0C85, 0x0C87, 0x0C89, 0x0C8B, 0x0C8D, 0x0C8F, 0x0C91, 0x0C93, 0x0C95, 0x0C97, 0x0E48, 0x0E4A, 0x0ED3, 0x0ED5, 0x0ED7, 0x0ED9, 0x0EDB, 0x0EDD, 0x0EDF, 0x0EE1, 0x0EE3, 0x0EE5, 0x0EE7, 0x0EE9, 0x0EEB, 0x0EED, 0x0EEF, 0x0EF1, 0x0EF3, 0x0EF5, 0x0EF7, 0x0EF9, 0x0EFB, 0x0EFD, 0x0F0B, 0x0F0D, 0x0F0F, 0x0F11, 0x0F13, 0x0F15, 0x0F17, 0x0F19, 0x0F1B, 0x0F1D, 0x0F1F, 0x0F21, 0x0F23, 0x0F25, 0x0F27, 0x0F29, 0x0F2B, 0x0F2D, 0x0F2F, 0x0F31, 0x0F33, 0x0F35, 0x1055, 0x1059, 0x105F, 0x1061, 0x1063]},
       {"name": ["Priority Set in AWB", "AWB优先级设置"], "mode": "both", "controls": ["Priority in auto white balance"], "records": [0x037E]},
       {"name": ["Shutter AWB Lock", "快门AWB锁定"], "mode": "still", "records": [0x0380]},
       {"name": ["Shockless WB", "减震WB"], "mode": "movie", "records": [0x0382]},
       {"name": ["WB Capt. Frame Size", "WB拍摄帧尺寸"], "mode": "both", "controls": ["Custom white balance capture area size"]},
     ] },
-    { name: ["Color/Tone", "颜色/色调"], items: [
+    { name: ["Color/Tone", "颜色/色调"], referenceRecords: [0x0816, 0x082C, 0x0842, 0x0858, 0x086E, 0x0884, 0x089A, 0x08B0, 0x08C6, 0x08DC, 0x08F2, 0x0908, 0x091E, 0x0934, 0x094A, 0x0960, 0x0976, 0x098C, 0x0FD5], items: [
       {"name": ["D-Range Optimizer", "动态范围优化"], "mode": "both", "controls": ["D-Range Optimizer"], "records": [0x0384, 0x04EB]},
       {"name": ["Creative Look", "创意外观"], "mode": "both", "controls": ["Creative Look", "@looks"], "records": [0x0386, 0x0CD4]},
-      {"name": ["Picture Profile", "图片配置文件"], "mode": "both", "controls": ["Picture profile", "@picture"], "records": [0x04FE, 0x0514, 0x052A, 0x0540, 0x0556, 0x056C, 0x0582, 0x0598, 0x05AE, 0x05C4, 0x05DA, 0x05F0, 0x0606, 0x061C, 0x0632, 0x0648, 0x065E, 0x0674, 0x068A, 0x06A0, 0x06B6, 0x06CC, 0x06E2, 0x06F8, 0x070E, 0x0724, 0x073A, 0x0750, 0x0766, 0x077C, 0x0792, 0x07A8, 0x07BE, 0x07D4, 0x07EA, 0x0800, 0x0816, 0x082C, 0x0842, 0x0858, 0x086E, 0x0884, 0x089A, 0x08B0, 0x08C6, 0x08DC, 0x08F2, 0x0908, 0x091E, 0x0934, 0x094A, 0x0960, 0x0976, 0x098C, 0x09A2, 0x09B8, 0x09CE, 0x09E4, 0x09FA, 0x0A10, 0x0A26, 0x0A3C, 0x0A52, 0x0A68, 0x0A7E, 0x0A94, 0x0AAA, 0x0AC0, 0x0AD6, 0x0AEC, 0x0B02, 0x0B18, 0x0B2E, 0x0B44, 0x0B5A, 0x0E4C, 0x0E4E, 0x116D, 0x116F, 0x1171, 0x1173]},
+      {"name": ["Picture Profile", "图片配置文件"], "mode": "both", "controls": ["Picture profile", "@picture"], "records": [0x04FE, 0x0514, 0x052A, 0x0540, 0x0556, 0x056C, 0x0582, 0x0598, 0x05AE, 0x05C4, 0x05DA, 0x05F0, 0x0606, 0x061C, 0x0632, 0x0648, 0x065E, 0x0674, 0x068A, 0x06A0, 0x06B6, 0x06CC, 0x06E2, 0x06F8, 0x070E, 0x0724, 0x073A, 0x0750, 0x0766, 0x077C, 0x0792, 0x07A8, 0x07BE, 0x07D4, 0x07EA, 0x0800, 0x09A2, 0x09B8, 0x09CE, 0x09E4, 0x09FA, 0x0A10, 0x0A26, 0x0A3C, 0x0A52, 0x0A68, 0x0A7E, 0x0A94, 0x0AAA, 0x0AC0, 0x0AD6, 0x0AEC, 0x0B02, 0x0B18, 0x0B2E, 0x0B44, 0x0B5A, 0x0E4C, 0x0E4E, 0x116D, 0x116F, 0x1171, 0x1173]},
       {"name": ["Select LUT", "选择LUT"], "mode": "movie", "records": [0x1085]},
       {"name": ["Manage User LUTs", "管理用户LUT"], "mode": "movie"},
       {"name": ["Soft Skin Effect", "美肤效果"], "mode": "both", "controls": ["Soft skin effect", "Stored soft skin strength"], "records": [0x038A, 0x04F3]},
@@ -181,7 +181,7 @@ window.sonyMenuCatalog = [
     ] },
   ] },
   { id: "focus", name: ["Focus", "对焦"], groups: [
-    { name: ["AF/MF", "AF/MF"], items: [
+    { name: ["AF/MF", "AF/MF"], referenceRecords: [0x039F], items: [
       {"name": ["Focus Mode", "对焦模式"], "mode": "both", "controls": ["Focus mode"], "records": [0x0390, 0x0E30, 0x0E32]},
       {"name": ["Priority Set in AF-S", "AF-S优先级设置"], "mode": "still", "controls": ["Priority in AF-S"], "records": [0x0392]},
       {"name": ["Priority Set in AF-C", "AF-C优先级设置"], "mode": "still", "controls": ["Priority in AF-C"], "records": [0x0394]},
@@ -189,19 +189,19 @@ window.sonyMenuCatalog = [
       {"name": ["AF Trk for Spd Chng", "速度变化AF跟踪"], "mode": "still", "controls": ["AF tracking for speed changes"]},
       {"name": ["AF Illuminator", "AF辅助照明"], "mode": "still", "controls": ["AF illuminator"], "records": [0x039A]},
       {"name": ["Aperture Drive in AF", "AF光圈驱动"], "mode": "still", "controls": ["Aperture drive in AF"], "records": [0x039C]},
-      {"name": ["Preset Focus/Zoom", "预设对焦/变焦"], "mode": "both", "records": [0x0B8B]},
+      {"name": ["Preset Focus/Zoom", "预设对焦/变焦"], "mode": "both", "records": [0x0B8B, 0x167B, 0x1681, 0x1687, 0x168D, 0x1693, 0x16A0]},
       {"name": ["AF w/ Shutter", "半按快门AF"], "mode": "still", "controls": ["AF with shutter"], "records": [0x039E]},
       {"name": ["Full Time DMF", "全部时间DMF"], "mode": "still", "controls": ["Full-time DMF"], "records": [0x108C]},
       {"name": ["AF Transition Speed", "AF过渡速度"], "mode": "movie", "records": [0x03A1]},
       {"name": ["AF Subj. Shift Sensitivity", "AF摄体转移敏度"], "mode": "movie", "records": [0x03A3]},
       {"name": ["AF Assist", "AF帮助"], "mode": "movie", "records": [0x03A5]},
     ] },
-    { name: ["Focus Area", "对焦区域"], items: [
-      {"name": ["Focus Area", "对焦区域"], "mode": "both", "controls": ["Focus area"], "records": [0x03A7, 0x04F5, 0x04F7, 0x0E96, 0x0E98, 0x0E9A, 0x0E9C, 0x0E9E, 0x0EA0, 0x0EA2, 0x0EA4, 0x0EA6, 0x0F80, 0x0F82, 0x0F84, 0x0F86, 0x0F88, 0x0F8A, 0x0F8C, 0x0F8E, 0x0F90, 0x0F94, 0x0F96, 0x0F98, 0x0F9A, 0x0F9C, 0x0F9E, 0x0FA0, 0x0FA2, 0x0FA4, 0x0FA8, 0x0FAA, 0x0FAC, 0x0FAE, 0x0FB0, 0x0FB2, 0x0FB4, 0x0FB6, 0x0FB8, 0x13BD]},
-      {"name": ["Focus Area Limit", "对焦区域限制"], "mode": "both", "records": [0x01B6, 0x01B8, 0x01BA, 0x01BC, 0x01BE, 0x01C0, 0x01C2, 0x01C4, 0x01C6, 0x01C8, 0x01CA, 0x01CC, 0x01CE, 0x01D0]},
+    { name: ["Focus Area", "对焦区域"], referenceRecords: [0x0F5E, 0x0F60, 0x0F62, 0x0F64], items: [
+      {"name": ["Focus Area", "对焦区域"], "mode": "both", "controls": ["Focus area"], "records": [0x03A7, 0x04F5, 0x04F7, 0x0E96, 0x0E98, 0x0E9A, 0x0E9C, 0x0E9E, 0x0EA0, 0x0EA2, 0x0EA4, 0x0EA6, 0x0F80, 0x0F82, 0x0F84, 0x0F86, 0x0F88, 0x0F8A, 0x0F8C, 0x0F8E, 0x0F90, 0x0F94, 0x0F96, 0x0F98, 0x0F9A, 0x0F9C, 0x0F9E, 0x0FA0, 0x0FA2, 0x0FA4, 0x0FA8, 0x0FAA, 0x0FAC, 0x0FAE, 0x0FB0, 0x0FB2, 0x0FB4, 0x0FB6, 0x0FB8, 0x13BD, 0x13EE, 0x13F0, 0x13F2, 0x13F4, 0x13F6, 0x13F8, 0x13FA, 0x13FC, 0x13FE]},
+      {"name": ["Focus Area Limit", "对焦区域限制"], "mode": "both", "records": [0x01B6, 0x01B8, 0x01BA, 0x01BC, 0x01BE, 0x01C0, 0x01C2, 0x01C4, 0x01C6, 0x01C8, 0x01CA, 0x01CC, 0x01CE, 0x01D0, 0x13D8, 0x13DA, 0x13DC, 0x13DE, 0x13E0, 0x13E2, 0x13E4, 0x13E6, 0x13E8, 0x13EA]},
       {"name": ["Switch V/H AF Area", "换垂直和水平AF区"], "mode": "still", "records": [0x03A9]},
       {"name": ["Focus Area Color", "对焦边框颜色"], "mode": "both", "records": [0x03AB]},
-      {"name": ["AF Area Registration", "AF区域注册功能"], "mode": "still", "camera": true, "records": [0x03AD, 0x0EAE, 0x0EB0, 0x0EB2, 0x0EB4, 0x0EB6, 0x0EB8, 0x0FBA, 0x0FBC, 0x0FBE, 0x0FC6, 0x0FC8, 0x0FCA]},
+      {"name": ["AF Area Registration", "AF区域注册功能"], "mode": "still", "camera": true, "records": [0x03AD, 0x0EAE, 0x0EB0, 0x0EB2, 0x0EB4, 0x0EB6, 0x0EB8, 0x0FBA, 0x0FBC, 0x0FBE, 0x0FC0, 0x0FC2, 0x0FC4, 0x0FC6, 0x0FC8, 0x0FCA, 0x1406, 0x1408, 0x140A]},
       {"name": ["Del. Regist. AF Area", "删除注册的AF区域"], "mode": "still", "camera": true},
       {"name": ["AF Area Auto Clear", "AF区域自动清除"], "mode": "still", "records": [0x03AE]},
       {"name": ["Area Disp. dur Tracking", "跟踪时的区域显示"], "mode": "still", "records": [0x03B0]},
@@ -247,7 +247,7 @@ window.sonyMenuCatalog = [
       {"name": ["Enlarge Initial Mag.", "放大初始放大倍率"], "mode": "both", "records": [0x03D7]},
       {"name": ["Enlarge Initial Position", "放大初始位置"], "mode": "both", "records": [0x03D8]},
     ] },
-    { name: ["Selection/Memo", "选择/备忘录"], items: [
+    { name: ["Selection/Memo", "选择/备忘录"], referenceRecords: [0x03D9], items: [
       {"name": ["Protect", "保护"], "mode": "both", "camera": true},
       {"name": ["Rating", "分级"], "mode": "both", "camera": true},
       {"name": ["Rating Set(Custom Key)", "分级设置(自定义键)"], "mode": "both", "records": [0x0FD0, 0x0FD1, 0x0FD2, 0x0FD3, 0x0FD4]},
@@ -305,7 +305,7 @@ window.sonyMenuCatalog = [
       {"name": ["Cloud Information", "云信息"], "mode": "both"},
     ] },
     { name: ["Wi-Fi", "Wi-Fi"], items: [
-      {"name": ["Wi-Fi Connect", "Wi-Fi连接"], "mode": "both"},
+      {"name": ["Wi-Fi Connect", "Wi-Fi连接"], "mode": "both", "records": [0x130B]},
       {"name": ["WPS Push", "WPS按压"], "mode": "both", "camera": true},
       {"name": ["Access Point Set.", "访问点手动设置"], "mode": "both", "camera": true},
       {"name": ["Wi-Fi Frequency Band", "Wi-Fi频带"], "mode": "both", "camera": true},
@@ -319,7 +319,7 @@ window.sonyMenuCatalog = [
       {"name": ["Bluetooth Rmt Ctrl", "Bluetooth遥控"], "mode": "both", "records": [0x040E]},
       {"name": ["Disp Device Address", "显示本机地址"], "mode": "both"},
     ] },
-    { name: ["Wired LAN", "有线LAN"], items: [
+    { name: ["Wired LAN", "有线LAN"], referenceRecords: [0x130C], items: [
       {"name": ["IP Address Setting", "IP地址设置"], "mode": "both", "camera": true},
       {"name": ["Display Wired LAN Info.", "显示有线LAN信息"], "mode": "both"},
     ] },
@@ -350,7 +350,7 @@ window.sonyMenuCatalog = [
       {"name": ["Setting Reset", "出厂重置"], "mode": "both", "camera": true},
       {"name": ["Save/Load Settings", "保存/加载设置"], "mode": "both", "camera": true},
     ] },
-    { name: ["Operation Customize", "操作自定义"], items: [
+    { name: ["Operation Customize", "操作自定义"], referenceRecords: [0x04FA, 0x04FB, 0x04FC, 0x0CCA, 0x0CCB, 0x0CCC, 0x0CCD, 0x0CCE, 0x0CCF, 0x0CD0, 0x0CD1, 0x0CD2, 0x0CD3, 0x1035], items: [
       {"name": ["Custom Key/Dial Set. · Still", "自定键/转盘设置 · 静止影像"], "mode": "both", "custom": "still"},
       {"name": ["Custom Key/Dial Set. · Movie", "自定键/转盘设置 · 动态影像"], "mode": "both", "custom": "movie"},
       {"name": ["Custom Key Setting · Playback", "自定义键设置 · 播放"], "mode": "both", "custom": "playback"},
@@ -369,12 +369,12 @@ window.sonyMenuCatalog = [
       {"name": ["My Dial Settings", "我的转盘设置"], "mode": "both", "records": [0x0474, 0x0477, 0x047A, 0x047D]},
       {"name": ["Av/Tv Rotate", "Av/Tv旋转"], "mode": "both", "records": [0x0481]},
       {"name": ["Function Ring(Lens)", "功能环(镜头)"], "mode": "both", "records": [0x0483]},
-      {"name": ["Lock Operation Parts", "锁定操作的部件"], "mode": "both", "records": [0x0484]},
+      {"name": ["Lock Operation Parts", "锁定操作的部件"], "mode": "both", "records": [0x0484, 0x0C62]},
     ] },
     { name: ["Touch Operation", "触摸操作"], items: [
       {"name": ["Touch Operation", "触摸操作"], "mode": "both", "controls": ["Touch operation"], "records": [0x0485]},
       {"name": ["Touch Panel/Pad", "触摸屏/触摸板"], "mode": "both", "records": [0x0487]},
-      {"name": ["Touch Panel Settings", "触摸面板设置"], "mode": "both", "controls": ["Touch function while shooting"], "records": [0x048B, 0x106E, 0x1273, 0x1274, 0x1275]},
+      {"name": ["Touch Panel Settings", "触摸面板设置"], "mode": "both", "controls": ["Touch function while shooting"], "records": [0x048B, 0x106E, 0x1273, 0x1274, 0x1275, 0x127D, 0x127E, 0x127F, 0x1280, 0x1281, 0x1282, 0x1283]},
       {"name": ["Touch Pad Settings", "触摸板设置"], "mode": "both", "records": [0x0488, 0x0489, 0x048A]},
       {"name": ["Touch Sensitivity", "触摸灵敏度"], "mode": "both", "records": [0x0486]},
     ] },
@@ -383,7 +383,7 @@ window.sonyMenuCatalog = [
       {"name": ["Enlarge Screen", "放大画面"], "mode": "both", "records": [0x1545, 0x1546, 0x1547]},
       {"name": ["Mode Dial Control Set", "模式转盘控制设置"], "mode": "both"},
     ] },
-    { name: ["Finder/Monitor", "取景器/显示屏"], items: [
+    { name: ["Finder/Monitor", "取景器/显示屏"], referenceRecords: [0x0494], items: [
       {"name": ["Select Finder/Monitor", "选择取景器/显示屏"], "mode": "both", "controls": ["Finder/monitor selection"], "records": [0x048F]},
       {"name": ["Monitor Brightness", "显示屏亮度"], "mode": "both", "controls": ["Monitor brightness mode", "Manual monitor brightness"], "records": [0x0490]},
       {"name": ["Viewfinder Bright.", "取景器亮度"], "mode": "both", "records": [0x0491, 0x0C9F]},
@@ -406,23 +406,23 @@ window.sonyMenuCatalog = [
       {"name": ["Auto Review", "自动检视"], "mode": "both", "controls": ["Auto review"], "records": [0x049C]},
       {"name": ["Shoot Mode Sel. Screen", "照相模式选择屏幕"], "mode": "both", "records": [0x125D]},
     ] },
-    { name: ["Power Setting Option", "电源设置选项"], items: [
+    { name: ["Power Setting Option", "电源设置选项"], referenceRecords: [0x049E], items: [
       {"name": ["Battery Information", "电池信息"], "mode": "both", "camera": true},
       {"name": ["Monitor Low Bright", "显示屏低亮度"], "mode": "both"},
       {"name": ["Viewfinder Low Bright", "取景器低亮度"], "mode": "both"},
       {"name": ["Monitor Off", "关显示屏"], "mode": "both"},
-      {"name": ["Power Save", "自动关机"], "mode": "both"},
+      {"name": ["Power Save", "自动关机"], "mode": "both", "records": [0x0050]},
       {"name": ["Power Save by Monitor", "通过显示屏节电"], "mode": "both", "records": [0x049F]},
       {"name": ["Auto Power OFF Temp.", "自动关机温度"], "mode": "both", "records": [0x04A0]},
     ] },
     { name: ["Sound Option", "声音选项"], items: [
-      {"name": ["Playback/Monitor. Vol.", "播放/监测音量"], "mode": "both"},
+      {"name": ["Playback/Monitor. Vol.", "播放/监测音量"], "mode": "both", "records": [0x0051]},
       {"name": ["4ch Audio Monitoring", "4ch音频监测"], "mode": "both", "records": [0x04A1]},
       {"name": ["Audio Signal(Shooting)", "音频信号(拍摄)"], "mode": "both", "controls": ["Audio signals"], "records": [0x04A2]},
       {"name": ["Audio Signal(Start/End)", "音频信号(开始/结束)"], "mode": "both", "controls": ["Recording start/end signal"], "records": [0x1070]},
       {"name": ["Audio Signal Volume", "音频信号音量"], "mode": "both", "controls": ["Audio signal volume"], "records": [0x13A4]},
     ] },
-    { name: ["USB", "USB"], items: [
+    { name: ["USB", "USB"], referenceRecords: [0x04A3], items: [
       {"name": ["USB Cnct Mode (PORT1)", "USB连接模式(PORT1)"], "mode": "both"},
       {"name": ["USB Cnct Mode (PORT2)", "USB连接模式(PORT2)"], "mode": "both"},
       {"name": ["USB LUN Setting", "USB LUN设定"], "mode": "both", "records": [0x04A4]},

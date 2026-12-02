@@ -52,6 +52,9 @@ pub struct Revision {
 #[derive(Serialize)]
 pub struct Memory {
     pub name: String,
+    pub estimated_position: bool,
+    pub observation: Option<mapping::MemoryObservation>,
+    pub focus_area_limits: Vec<Reading>,
     pub fields: Vec<(String, String)>,
     pub matches: BTreeMap<String, String>,
 }
@@ -70,8 +73,10 @@ pub struct Menu {
     pub controls: Vec<Control>,
     pub versions: Vec<Revision>,
     pub memories: Vec<Memory>,
+    pub other_banks_unregistered: bool,
     pub picture_profiles: Vec<(String, String)>,
     pub picture_details: BTreeMap<String, Vec<(String, String)>>,
+    pub picture_reference_details: BTreeMap<String, Vec<(String, String)>>,
     pub readings: Vec<Reading>,
     pub mapping_notice: Option<String>,
     pub path: PathBuf,
@@ -166,6 +171,10 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
         .into_iter()
         .map(|b| b.control)
         .collect();
+    let (local, mapping_notice) = match mapping::LocalMap::load(root) {
+        Ok(map) => (Some(map), None),
+        Err(error) => (None, Some(error)),
+    };
     let memories = doc
         .sections
         .iter()
@@ -174,21 +183,57 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
         .filter_map(|(i, rows)| {
             let name = mapping::sony_memory::section_name(global, &doc.sections[0], i)?;
             let scope = library::scope(&profile, &doc, i);
-            let fields: Vec<_> = mapping::sony_memory::highlights(scope, &doc.sections[0], rows)
-                .into_iter()
-                .flat_map(|m| m.fields)
-                .collect();
-            let matches = if fields.is_empty() {
-                BTreeMap::new()
+            let observation = local.as_ref().and_then(|m| m.memory(&base.digest, i));
+            let mut fields = Vec::new();
+            let mut matches = BTreeMap::new();
+            let mut focus_area_limits = Vec::new();
+            let highlights = if observation.is_none_or(|m| m.registered) {
+                mapping::sony_memory::highlights(scope, &doc.sections[0], rows)
             } else {
-                mapping::memory_matches(scope, &doc.sections)
-                    .into_values()
-                    .flat_map(|m| m.fields)
-                    .filter(|(name, _)| !fields.iter().any(|(known, _)| known == name))
-                    .collect()
+                Vec::new()
             };
+            for m in highlights {
+                if m.status == mapping::Status::GlobalMatch {
+                    matches.extend(m.fields);
+                } else {
+                    fields.extend(m.fields);
+                }
+            }
+            if !fields.is_empty() || !matches.is_empty() {
+                for &r in rows
+                    .iter()
+                    .filter(|r| matches!(r.id, 0x01b6..=0x01d0 | 0x13d8..=0x13ea))
+                {
+                    let m = mapping::meaning(scope, r, None, None);
+                    if m.fields
+                        .iter()
+                        .all(|(name, _)| name.starts_with("Focus Area Limit:"))
+                        && !m.fields.is_empty()
+                    {
+                        focus_area_limits.push(Reading {
+                            id: r.id,
+                            origin: if m.status == mapping::Status::Reference {
+                                "reference"
+                            } else {
+                                "unverified"
+                            },
+                            fields: m.fields,
+                            field_statuses: m.field_statuses,
+                        });
+                    }
+                }
+                matches.extend(
+                    mapping::memory_matches(scope, &doc.sections)
+                        .into_values()
+                        .flat_map(|m| m.fields)
+                        .filter(|(name, _)| !fields.iter().any(|(known, _)| known == name)),
+                );
+            }
             Some(Memory {
                 name: name.split(" (section ").next().unwrap_or(&name).to_owned(),
+                estimated_position: mapping::sony_memory::estimated_position(i),
+                observation,
+                focus_area_limits,
                 fields,
                 matches,
             })
@@ -197,10 +242,6 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
     let picture_profiles = mapping::sony_picture::presets(global, &doc.sections[0])
         .map(|m| m.fields)
         .unwrap_or_default();
-    let (local, mapping_notice) = match mapping::LocalMap::load(root) {
-        Ok(map) => (Some(map), None),
-        Err(error) => (None, Some(error)),
-    };
     let mut occurrences = BTreeMap::<u16, usize>::new();
     let mut readings = Vec::new();
     for &record in &doc.sections[0] {
@@ -209,7 +250,18 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
             .as_ref()
             .and_then(|map| map.entries.get(&global.key(record, *occurrence)));
         *occurrence += 1;
-        let meaning = mapping::meaning(global, record, owner, None);
+        let mut meaning = mapping::meaning(global, record, owner, None);
+        if meaning.conflict.is_some()
+            && let Some((_, old_value)) = meaning.fields.pop()
+        {
+            readings.push(Reading {
+                id: record.id,
+                origin: "conflict",
+                fields: vec![("Flash compensation".into(), old_value)],
+                field_statuses: Vec::new(),
+            });
+            meaning.field_statuses.pop();
+        }
         let origin = match meaning.status {
             mapping::Status::Confirmed if !meaning.field_statuses.is_empty() => "camera",
             mapping::Status::ProfileInference if !meaning.field_statuses.is_empty() => "same_model",
@@ -219,9 +271,6 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
                 "unverified"
             }
             mapping::Status::Confirmed if meaning.source == "Local mapping" => "local",
-            mapping::Status::Candidate if meaning.source == mapping::FLASH_LABEL_CONFLICT => {
-                "conflict"
-            }
             mapping::Status::Reference => "reference",
             mapping::Status::ProfileInference if meaning.reference_id.is_some() => "same_model",
             _ => continue,
@@ -237,8 +286,17 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
         controls,
         versions: saved_copies(root)?,
         memories,
+        other_banks_unregistered: local.as_ref().is_some_and(|map| {
+            (7..=12)
+                .chain(27..=40)
+                .all(|i| map.memory(&base.digest, i).is_some_and(|o| !o.registered))
+        }),
         picture_profiles,
         picture_details: mapping::sony_picture::details(global, &doc.sections[0]),
+        picture_reference_details: mapping::sony_picture::reference_details(
+            global,
+            &doc.sections[0],
+        ),
         readings,
         mapping_notice,
         path,

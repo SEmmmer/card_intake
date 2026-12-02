@@ -66,7 +66,11 @@ fn read(r: Record<'_>, index: usize, look: &Look) -> Option<(Status, i32)> {
     Some((status, n))
 }
 
-fn summary(name: String, values: impl Iterator<Item = (String, Status, i32)>) -> Option<Meaning> {
+fn summary(
+    scope: Scope<'_>,
+    name: String,
+    values: impl Iterator<Item = (String, Status, i32)>,
+) -> Option<Meaning> {
     let mut status = Status::Confirmed;
     let mut lines = Vec::new();
     for (label, level, n) in values {
@@ -86,9 +90,11 @@ fn summary(name: String, values: impl Iterator<Item = (String, Status, i32)>) ->
         lines.push(format!("{label} · {n}{suffix}"));
     }
     (!lines.is_empty()).then(|| Meaning {
-        status,
+        status: if scope.section > 0 && status != Status::Candidate { Status::GlobalMatch } else { status },
         fields: vec![(name, lines.join("\n"))],
-        source: SOURCE.into(),
+        source: if scope.section == 0 { SOURCE } else {
+            "This memory's own eight arrays use the fixed-style positions measured on the global controls. Independent α7R VI memories include distinct settings for BW and FL3."
+        }.into(),
         ..Meaning::default()
     })
 }
@@ -115,11 +121,12 @@ pub(super) fn bindings(rows: &[Record<'_>]) -> Vec<super::editor::Binding> {
 }
 
 pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
-    if !scope.matches_body_global() {
+    if !scope.matches_body() || scope.section > 40 {
         return None;
     }
     let i = CONTROLS.iter().position(|&(id, _, _)| id == r.id)?;
     summary(
+        scope,
         format!("Creative Look · {} by style", CONTROLS[i].1),
         LOOKS.iter().filter_map(|look| {
             let (status, n) = read(r, i, look)?;
@@ -129,7 +136,7 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
 }
 
 pub(in crate::profiles) fn active(scope: Scope<'_>, rows: &[Record<'_>]) -> Option<Meaning> {
-    if !scope.matches_body_global() {
+    if !scope.matches_body() || scope.section > 40 {
         return None;
     }
     let unique = |id| {
@@ -143,6 +150,7 @@ pub(in crate::profiles) fn active(scope: Scope<'_>, rows: &[Record<'_>]) -> Opti
     }
     let look = LOOKS.iter().find(|look| selector.data == [look.code])?;
     summary(
+        scope,
         format!("Creative Look · {} adjustments", look.name),
         CONTROLS
             .iter()
@@ -195,11 +203,19 @@ mod tests {
         let row = record(scope, control).unwrap();
         assert_eq!(row.fields[0].1.lines().count(), 12);
         assert!(!row.fields[0].1.contains(" · 9"));
+        let memory = Scope {
+            section: 13,
+            ..scope
+        };
+        let saved = active(memory, &[selector, control]).unwrap();
+        assert_eq!(saved.status, Status::GlobalMatch);
+        assert_eq!(saved.fields, m.fields);
+        assert_eq!(record(memory, control).unwrap().status, Status::GlobalMatch);
         assert!(
             record(
                 Scope {
-                    section: 1,
-                    ..scope
+                    layout: "other",
+                    ..memory
                 },
                 control
             )

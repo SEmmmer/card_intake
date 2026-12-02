@@ -127,6 +127,7 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         field_statuses,
         source: source.into(),
         reference_id,
+        conflict: None,
     })
 }
 

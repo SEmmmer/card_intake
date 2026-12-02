@@ -270,15 +270,18 @@ window.mountIntakePages = function (api) {
     const saved = view.memory_highlights || [];
     const savedNames = new Set(saved.flatMap(entry => entry.fields.map(([name]) => name)));
     const matches = new Map();
-    if (view.section && !raw) {
+    if (view.section && !raw && view.memory_observation?.registered !== false) {
       for (const row of view.rows) {
         if (row.status !== "global_match") continue;
         const name = row.fields[0]?.[0];
         if (name && !savedNames.has(name)) matches.set(name,row);
       }
     }
-    const memory = saved.length || matches.size
-      ? '<section><h4>' + esc(view.sections[view.section].name) + '</h4>' + grid(saved) +
+    const observation = view.memory_observation;
+    const registration = observation ? '<p>' + (observation.registered ?
+      (observation.selectable === false ? "Registered · selection disabled" : "Registered") : "Unregistered") + '</p>' : '';
+    const memory = saved.length || matches.size || observation
+      ? '<section><h4>' + esc(view.sections[view.section].name) + '</h4>' + registration + grid(saved) +
         (matches.size ? '<details><summary>Settings matching global encodings (' + fmt(matches.size) +
           ')</summary>' + grid([...matches.values()]) + '</details>' : '') + '</section>' : '';
     const main = view.highlights.slice(0,8), more = view.highlights.slice(8);
@@ -326,17 +329,20 @@ window.mountIntakePages = function (api) {
     if (!view) return;
     const status = $("profile-status").value, query = $("profile-search").value.trim().toLowerCase();
     const varying = $("profile-vary").checked;
-    const counts = Object.fromEntries(Object.keys(labels).map(k => [k,0]));
+    const counts = Object.fromEntries([...Object.keys(labels), "known", "conflict"].map(k => [k,0]));
     const filtered = [];
     view.rows.forEach((r,i) => {
       if (difference && !Object.hasOwn(difference.previous,r.offset)) return;
       if (varying && !r.memory_values?.length) return;
       if (!matchesSearch(r,query)) return;
-      counts[r.status]++;
-      if (status === "all" || status === r.status || (status === "known" && ["documented","confirmed"].includes(r.status))) filtered.push(i);
+      const statuses = new Set([r.status, ...(r.field_statuses || [])]);
+      if (r.conflict) statuses.add("conflict");
+      if (statuses.has("documented") || statuses.has("confirmed")) statuses.add("known");
+      for (const level of statuses) counts[level]++;
+      if (status === "all" || statuses.has(status)) filtered.push(i);
     });
     for (const [option,label] of statusOptions) {
-      const count = option.value === "known" ? counts.documented + counts.confirmed : counts[option.value];
+      const count = counts[option.value];
       option.textContent = !view.raw_pages && count !== undefined ? label + " (" + fmt(count) + ")" : label;
     }
     $("profile-raw-count").hidden = !view.raw_pages;
@@ -399,7 +405,7 @@ window.mountIntakePages = function (api) {
         if (strings.length) interpreted += '<details><summary>Printable text and byte offsets</summary><pre class="prof-hex">' + esc(strings.join("\n")) + '</pre></details>';
       }
     }
-    container.innerHTML = data + memory + previous +
+    container.innerHTML = data + (row.conflict ? '<p class="health-note">' + esc(row.conflict) + '</p>' : '') + memory + previous +
       '<details' + (view.raw_pages || row.status === "unknown" ? ' open' : '') + '><summary>Raw bytes</summary><pre class="prof-hex">' + esc(bytes.join(" ")) + '</pre></details>' +
       '<details><summary>Technical details</summary><p class="prof-meta">' + esc(meta) + '</p>' + mapping + interpreted + '</details>' +
       (canConfirm ? '<p>Which menu setting and value does the camera show for this entry?</p><form class="prof-edit">' +

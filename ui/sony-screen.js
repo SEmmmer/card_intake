@@ -169,6 +169,15 @@ window.mountSonyScreen = function (host, api) {
     "Recognition target": "识别目标",
     "Creative Look": "创意外观",
     "Picture profile": "图片配置文件",
+    "Movie file title": "视频文件标题",
+    "Exposure step": "曝光步级", "Movie file numbering": "视频文件序号", "Movie file name format": "视频文件名格式",
+    "Touch panel · Shooting screen": "拍摄画面", "Touch panel · Footer icon touch": "页脚图标触摸",
+    "Touch panel · Swipe right": "右划", "Touch panel · Swipe left": "左划", "Touch panel · Icons when monitor flipped": "显示屏翻转时的图标",
+    "Black level": "黑电平", "Black gamma range": "黑伽马范围", "Black gamma level": "黑伽马等级",
+    "Auto knee maximum point": "自动膝点最大点", "Auto knee sensitivity": "自动膝点灵敏度",
+    "Color phase": "色彩相位", "Detail adjust mode": "细节调节模式",
+    "Detail V/H balance": "细节垂直/水平平衡", "Detail B/W balance": "细节黑白平衡",
+    "Detail limit": "细节限制", "Detail crispening": "细节锐化", "Highlight detail": "高光细节",
     "Monitor brightness mode": "亮度模式",
     "Manual monitor brightness": "手动亮度",
     "Lens shading compensation": "阴影补偿",
@@ -230,6 +239,7 @@ window.mountSonyScreen = function (host, api) {
     "Framing operation mode": "取景操作模式",
     "Framing tracking speed": "取景跟踪速度",
     "Saved exposure": "已保存的曝光",
+    "Stored exposure": "区段内存储的曝光",
     "Saved exposure mode": "已保存的曝光模式",
     "Movie resolution": "视频分辨率",
     "Shutter When Pwr OFF": "关机时快门"
@@ -284,6 +294,10 @@ window.mountSonyScreen = function (host, api) {
       return l("S HD: 6M / HS HD: 9M", "S HD：6M / HS HD：9M");
     if (language !== "zh") return val;
     if (words[val]) return words[val];
+    const menuValue = {"Series":"系列","Date + Title":"日期＋标题","Icon display: Left":"图标显示：左侧",
+      "Icon display: Right":"图标显示：右侧","Flip":"翻转","Allowed (ticked)":"已勾选","Excluded":"未勾选"}[val];
+    if (menuValue) return menuValue;
+    if (val.startsWith("Unmapped value (")) return val.replace("Unmapped value", "待解读编码");
     if (val.includes(", "))
       return val
         .split(", ")
@@ -362,6 +376,11 @@ window.mountSonyScreen = function (host, api) {
           }
           parent.children.push({ ...item, name: [en.slice(1).join(": "), zh.slice(1).join("：")] });
         }
+        if (g.referenceRecords && !dial.memory()) {
+          indexReadings();
+          const records = g.referenceRecords.filter(id => byId.has(id));
+          if (records.length) items.push({ name:["References awaiting a menu assignment", "本组待定位的参考记录"], records });
+        }
         return { ...g, items };
       })
       .filter((g) => g.items.length);
@@ -370,7 +389,7 @@ window.mountSonyScreen = function (host, api) {
     return { name: label || [name, controlName(name)], control: name };
   }
   const origins = {
-    camera: ["Camera assignment", "机身分配"],
+    camera: ["Camera reading", "机身读数"],
     unverified: ["Needs confirmation", "待核实"],
     unknown: ["Unidentified", "待解读"],
     reference: ["α1 II reference · unverified", "α1 II 参考 · 待核实"],
@@ -427,7 +446,15 @@ window.mountSonyScreen = function (host, api) {
     }
   }
   function evidence(item) {
-    if (dial.memory() || (!item.records && !item.controls && !item.localNames)) return [];
+    const mr = dial.memory();
+    if (mr) {
+      const rows = (mr.focus_area_limits || []).filter(r => item.records?.includes(r.id));
+      return Object.keys(origins).flatMap(origin => {
+        const records = rows.filter(r => r.origin === origin);
+        return records.length ? [{name:origins[origin], origin, recordsToShow:records}] : [];
+      });
+    }
+    if (!item.records && !item.controls && !item.localNames) return [];
     indexReadings();
     const rows = (item.records || []).flatMap(id => byId.get(id) || []);
     for (const name of [...(item.controls || []), ...(item.localNames || [])]) {
@@ -444,6 +471,11 @@ window.mountSonyScreen = function (host, api) {
   function memoryRows(mr) {
     if (!mr) return [];
     const saved = mr.fields.map(([n,v]) => ({ name:[n,controlName(n)], reading:v }));
+    if (mr.estimated_position) saved.unshift({ name:["Memory position", "记忆位位置"],
+      reading:l("Inferred from bank order", "按记忆区顺序推定"), origin:"same_model" });
+    if (mr.observation) saved.unshift({ name:["Registration", "注册状态"],
+      reading:mr.observation.registered ? (mr.observation.selectable === false ? l("Registered · selection disabled","已注册 · 已禁用选择") : l("Registered","已注册")) : l("Unregistered","未注册") });
+    else if (mr.estimated_position) saved.unshift({ name:["Registration", "注册状态"], reading:l("Unverified","待确认") });
     const matches = Object.entries(mr.matches || {});
     if (matches.length) saved.push({ name: origins.memory, origin:"memory",
       children: matches.map(([n,v]) => ({ name:[n,controlName(n)], reading:v, origin:"memory" })) });
@@ -464,10 +496,11 @@ window.mountSonyScreen = function (host, api) {
       return customPages.get(item.custom);
     }
     if (item.memoryPreview) return memoryRows(dial.memory());
-    if (item.recordsToShow) return item.recordsToShow.flatMap(r => r.fields.map(([n,v]) => {
+    if (item.recordsToShow) return item.recordsToShow.flatMap(r => r.fields.map(([n,v], i) => {
       const crossBody = v.endsWith(" (α1 II reference)");
+      const unknown = r.field_statuses?.[i] === "unknown";
       return { name:[n,controlName(n)], reading:crossBody ? v.slice(0,-" (α1 II reference)".length) : v, crossBody,
-        origin:crossBody ? "reference" : item.origin, recordId:r.id, measured:r.measured };
+        origin:unknown ? "unknown" : crossBody ? "reference" : item.origin, recordId:r.id, measured:r.measured };
     }));
     if (item.children) return item.children;
     if (item.control || item.note) return [];
@@ -499,12 +532,24 @@ window.mountSonyScreen = function (host, api) {
       } else if (id === "@looks") {
         const style = readSetting("Creative Look")?.split(" ")[0];
         for (const c of api.controls()) if (c.name.startsWith(style + " · ")) out.push(setting(c.name));
+      } else if (id === "@movieFilename") {
+        if (dial.memory()) continue;
+        indexReadings();
+        const current = key => byId.get(key)?.flatMap(r => r.fields)[0]?.[1];
+        const title = current(0x0b71);
+        if (current(0x02bb) === "Date + Title" && title && title !== "—")
+          out.push({ name:["Filename example","文件名示例"], reading:"YYYYMMDD_" + title + "1234" });
       } else if (id === "@picture") {
         if (dial.memory()) continue;
-        const details = Object.entries(api.menu()?.picture_details || {});
-        if (details.length) {
-          for (const [slot, fields] of details.sort(([a],[b]) => Number(a.slice(2))-Number(b.slice(2)))) {
-            out.push({ name:[slot,slot], children:fields.map(([n,v]) => ({ name:[n,controlName(n)], reading:v })) });
+        const details = api.menu()?.picture_details || {};
+        const refs = api.menu()?.picture_reference_details || {};
+        const slots = [...new Set([...Object.keys(details), ...Object.keys(refs)])];
+        if (slots.length) {
+          for (const slot of slots.sort((a,b) => Number(a.slice(2))-Number(b.slice(2)))) {
+            const children = (details[slot] || []).map(([n,v]) => ({ name:[n,controlName(n)], reading:v }));
+            if (refs[slot]?.length) children.push({ name: origins.reference, origin:"reference",
+              children:refs[slot].map(([n,v]) => ({ name:[n,controlName(n)], reading:v, origin:"reference" })) });
+            out.push({ name:[slot,slot], children });
           }
           continue;
         }
@@ -726,7 +771,7 @@ window.mountSonyScreen = function (host, api) {
   function exposureReading(tile) {
     const mr = dial.memory();
     if (mr) {
-      const saved = mr.fields.find(([n]) => n === "Saved exposure")?.[1] || "";
+      const saved = mr.fields.find(([n]) => n === "Stored exposure" || n === "Saved exposure")?.[1] || "";
       return saved.split(" · ").find((v) => (tile === "Aperture" ? /^F\d/.test(v) : / s$/.test(v))) || "—";
     }
     const selected = dial.code();
@@ -754,10 +799,10 @@ window.mountSonyScreen = function (host, api) {
           return (
             '<button type="button" class="sony-row" data-area="shootmode" data-index="' +
             i +
-            '" aria-pressed="' +
+            (dial.unavailable(code) ? '" disabled aria-pressed="' : '" aria-pressed="') +
             (code === dial.code()) +
             '"><span>' +
-            esc(prefix + label) +
+            esc(prefix + label + (dial.unavailable(code) ? " · " + dial.unavailable(code) : "")) +
             "</span><b>" +
             (code === dial.code() ? "✓" : "") +
             "</b></button>"

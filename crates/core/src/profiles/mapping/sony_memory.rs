@@ -6,7 +6,10 @@ pub(super) const PUBLIC: &str = "https://www.amustard.com/underwater-settings-fo
 const MOVIE_SOURCE: &str =
     "Owner-identified movie memories and the recording formats and frame rates in their titles";
 const STILL: [usize; 10] = [1, 2, 3, 13, 14, 15, 16, 17, 18, 19];
-const MOVIE: [usize; 5] = [4, 5, 6, 20, 21];
+// Both named banks start with a group of three. The public still bank then
+// occupies seven consecutive sections. The owner's first five movie titles
+// anchor the second bank; five further exposure blocks end at section 26.
+const MOVIE: [usize; 10] = [4, 5, 6, 20, 21, 22, 23, 24, 25, 26];
 const KELVIN: [u16; 3] = [0x0ba7, 0x0ba9, 0x0bab];
 
 fn inference(name: &str, value: String, source: &str) -> Meaning {
@@ -24,6 +27,10 @@ fn slot(section: usize) -> Option<(&'static str, usize, u16)> {
     }
     let i = MOVIE.iter().position(|&n| n == section)?;
     Some(("Movie", i + 1, 0x1a67))
+}
+
+pub(in crate::profiles) fn estimated_position(section: usize) -> bool {
+    (22..=26).contains(&section)
 }
 
 fn title<'a>(global: &[Record<'a>], names_id: u16, number: usize) -> Option<&'a str> {
@@ -154,13 +161,16 @@ pub(in crate::profiles) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Mea
             blocks.join("\n")
         };
         return Some(inference(
-            "Saved apertures and shutter speeds (partial record)",
+            "Stored apertures and shutter speeds (partial record)",
             value,
             PUBLIC,
         ));
     }
     let (kind, _, _) = slot(scope.section)?;
     if kind == "Movie" {
+        if estimated_position(scope.section) {
+            return None;
+        }
         return movie_value(r);
     }
     if let Some(mode) = exposure_mode(r) {
@@ -197,20 +207,25 @@ pub(in crate::profiles) fn highlights(
     global: &[Record<'_>],
     rows: &[Record<'_>],
 ) -> Vec<Meaning> {
-    if !scope.matches_body() {
+    if !scope.matches_body() || !(1..=40).contains(&scope.section) {
         return Vec::new();
     }
-    let Some((kind, number, names_id)) = slot(scope.section) else {
-        return Vec::new();
-    };
     let mut out = Vec::new();
     if let Some(value) = global.iter().find_map(|&r| exposure(r, scope.section)) {
-        out.push(inference("Saved exposure", value, PUBLIC));
-    } else if title(global, names_id, number).is_none() {
+        out.push(inference("Stored exposure", value, PUBLIC));
+    }
+    let slot = slot(scope.section);
+    if out.is_empty() && slot.is_none_or(|(_, n, id)| title(global, id, n).is_none()) {
         return out;
     }
+    out.extend(super::sony_looks::active(scope, rows));
+    let Some((kind, _, _)) = slot else {
+        return out;
+    };
     if kind == "Movie" {
-        out.extend(rows.iter().filter_map(|&r| movie_value(r)));
+        if !estimated_position(scope.section) {
+            out.extend(rows.iter().filter_map(|&r| movie_value(r)));
+        }
         return out;
     }
     out.extend(rows.iter().filter_map(|&r| exposure_mode(r)));
@@ -300,14 +315,29 @@ mod tests {
                 .unwrap()
                 .starts_with("Movie MR4 ")
         );
-        for i in [0, 7, 22, 40] {
+        for i in [0, 7, 27, 40] {
             assert!(section_name(scope(0), &global, i).is_none());
         }
+        assert_eq!(
+            section_name(scope(0), &global, 22).unwrap(),
+            "Movie MR6 (section 22, inferred)"
+        );
+        assert_eq!(
+            section_name(scope(0), &global, 26).unwrap(),
+            "Movie MR10 (section 26, inferred)"
+        );
         assert_eq!(
             highlights(scope(13), &global, &[])[0].fields[0].1,
             "F6.3 · 1/250 s"
         );
         assert!(highlights(scope(12), &global, &[]).is_empty());
+        let mut unassigned = blocks.clone();
+        let at = 6 * 320 + 288;
+        unassigned[at..at + 6].copy_from_slice(&[118, 2, 1, 0, 250, 0]);
+        assert_eq!(
+            highlights(scope(7), &[row(0x0186, 320, 40, &unassigned)], &[])[0].fields[0].1,
+            "F6.3 · 1/250 s"
+        );
         assert!(exposure(row(0x017a, 320, 40, &blocks), 13).is_none());
         let other = Scope {
             layout: "different",

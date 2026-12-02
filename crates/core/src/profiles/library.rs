@@ -119,6 +119,7 @@ pub struct View {
     pub total: usize,
     pub highlights: Vec<Meaning>,
     pub memory_highlights: Vec<Meaning>,
+    pub memory_observation: Option<mapping::MemoryObservation>,
     pub rows: Vec<Row>,
     pub notice: Option<String>,
     pub raw_pages: usize,
@@ -272,6 +273,7 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         total: 0,
         highlights: Vec::new(),
         memory_highlights: Vec::new(),
+        memory_observation: None,
         rows: Vec::new(),
         notice: None,
         raw_pages: 0,
@@ -361,7 +363,12 @@ pub fn read(root: &Path, key: &Path, section: usize) -> Result<View, String> {
         .extend(mapping::sony_looks::active(global, &doc.sections[0]));
     view.highlights
         .extend(mapping::sony_picture::presets(global, &doc.sections[0]));
-    view.memory_highlights = mapping::sony_memory::highlights(selected, &doc.sections[0], rows);
+    view.memory_observation = local
+        .as_ref()
+        .and_then(|m| m.memory(&view.digest, selected.section));
+    if view.memory_observation.is_none_or(|m| m.registered) {
+        view.memory_highlights = mapping::sony_memory::highlights(selected, &doc.sections[0], rows);
+    }
     let mut matched = mapping::memory_matches(selected, &doc.sections);
     let mut occurrences = HashMap::<u16, usize>::new();
     for &r in rows {

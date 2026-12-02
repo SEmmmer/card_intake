@@ -37,6 +37,8 @@ pub struct Meaning {
     pub source: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reference_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict: Option<&'static str>,
 }
 
 impl Default for Meaning {
@@ -47,6 +49,7 @@ impl Default for Meaning {
             field_statuses: Vec::new(),
             source: String::new(),
             reference_id: None,
+            conflict: None,
         }
     }
 }
@@ -201,6 +204,11 @@ static BODY: LazyLock<BodyMap> = LazyLock::new(|| {
     body.usb_groups.extend(ordinary_a);
     body
 });
+// Generated from the SHA-pinned public α7R VI export by align-sony-profiles.py.
+static PUBLISHED_MEMORY: LazyLock<HashMap<String, Vec<String>>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("mapping/ilce-7rm6-memory.json"))
+        .expect("bundled α7R VI memory signatures")
+});
 
 #[derive(Deserialize)]
 struct ReferenceData {
@@ -324,7 +332,8 @@ pub(super) fn usb_groups(scope: Scope<'_>, rows: &[Record<'_>]) -> Vec<Meaning> 
 
 /// On this layout a repeated ID can have different meanings in a memory and in
 /// the global setup. Offer an encoding match only when at least two distinct
-/// complete tuples in this file were both measured on the global controls.
+/// complete tuples in this or the pinned same-model file were measured on
+/// the global controls. Only witnessed tuples transfer from the public file.
 pub(super) fn memory_matches(
     scope: Scope<'_>,
     sections: &[Vec<Record<'_>>],
@@ -362,21 +371,46 @@ pub(super) fn memory_matches(
         let Some(selected) = by_section.get(scope.section - 1).and_then(&tuple) else {
             continue;
         };
-        let Some(label) = group.values.get(&selected) else {
+        let measured = group.values.get(&selected);
+        let Some(label) = measured
+            .or_else(|| group.from_profiles.get(&selected))
+            .or_else(|| group.inferred.get(&selected))
+        else {
             continue;
         };
-        if !by_section
+        let mut other_measured = by_section
             .iter()
             .filter_map(tuple)
-            .any(|other| other != selected && group.values.contains_key(&other))
-        {
+            .filter(|other| *other != selected && group.values.contains_key(other));
+        let first = other_measured.next();
+        let published = PUBLISHED_MEMORY.get(&group.name);
+        let source = if measured.is_none()
+            && first.as_ref().is_some_and(|v| {
+                published.is_some_and(|tuples| tuples.contains(v))
+                    || other_measured.any(|other| &other != v)
+            }) {
+            "The memory group has multiple measured same-model tuple matches. This particular value uses the inferred global label and has not been independently measured in memory."
+        } else if measured.is_none() {
             continue;
-        }
+        } else if first.is_some() {
+            "At least two memory values in this file match complete encodings measured in still-photo A. The function in this memory is unverified."
+        } else if published.is_some_and(|values| values.contains(&selected)) {
+            "This complete tuple occurs among multiple distinct memory values in Alex Mustard's α7R VI export that match measured global encodings. The function in this memory is unverified."
+        } else {
+            continue;
+        };
         for &id in &group.ids {
             out.entry(id).or_insert_with(|| Meaning {
                 status: Status::GlobalMatch,
-                fields: vec![(group.name.clone(),label.clone())],
-                source: "At least two memory values in this file match complete encodings measured in still-photo A. The function in this memory is unverified.".into(),
+                fields: vec![(
+                    group.name.clone(),
+                    if measured.is_some() {
+                        label.clone()
+                    } else {
+                        format!("{label} (inferred)")
+                    },
+                )],
+                source: source.into(),
                 ..Meaning::default()
             });
         }
@@ -428,8 +462,9 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         scope.model == "ILCE-1M2" && scope.file_version == "4.00" && scope.layout == records::A1II;
     let memory = scope.section != 0;
     let aligned = scope.matches_body();
+    let tentative = aligned && sony_reference::aligned_id(r.id).is_none();
     let id = if aligned {
-        sony_reference::aligned_id(r.id)?
+        sony_reference::aligned_id(r.id).or_else(|| sony_reference::structural_candidate(r.id))?
     } else {
         r.id
     };
@@ -441,6 +476,7 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     }
     let rules = REFERENCE.rules.get(&key(memory_specific))?;
     let mut fields = Vec::new();
+    let mut field_statuses = Vec::new();
     let mut seen_value = true;
     for rule in rules {
         if memory && !memory_specific && !rule.shared {
@@ -468,10 +504,15 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             _ => None,
         };
         let options = &REFERENCE.tables[rule.table];
+        let mut known = true;
         let value = match number {
             Some(n) => match options.iter().find(|v| v.0 == n) {
                 Some((_, label)) => label.clone(),
                 None if aligned && options.is_empty() => format!("Raw signed value {n}"),
+                None if aligned => {
+                    known = false;
+                    format!("Unmapped value ({n})")
+                }
                 None if !exact => continue,
                 None if options.is_empty() => n.to_string(),
                 None => {
@@ -492,12 +533,21 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             _ => rule.name.clone(),
         };
         fields.push((name, value));
+        field_statuses.push(if tentative && known {
+            Status::Candidate
+        } else if known {
+            Status::Reference
+        } else {
+            Status::Unknown
+        });
     }
     if fields.is_empty() {
         return None;
     }
     Some(Meaning {
-        status: if !exact {
+        status: if tentative || (aligned && field_statuses.iter().all(|&s| s == Status::Unknown)) {
+            Status::Candidate
+        } else if !exact {
             Status::Reference
         } else if seen_value {
             Status::Documented
@@ -505,9 +555,18 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             Status::Candidate
         },
         fields,
-        source: REFERENCE.source.clone(),
+        field_statuses: if tentative || field_statuses.contains(&Status::Unknown) {
+            field_statuses
+        } else {
+            vec![]
+        },
+        source: if tentative {
+            "Possible assignment from a unique matching run of record IDs and shapes in the α1 II definition. These common payloads do not independently identify the control or its value.".into()
+        } else {
+            REFERENCE.source.clone()
+        },
         reference_id: aligned.then(|| format!("0x{id:04X}")),
-        ..Meaning::default()
+        conflict: None,
     })
 }
 
@@ -524,14 +583,22 @@ pub(super) fn meaning(
         if scope.matches_body_global()
             && (record.id, record.size, record.count) == (0x0359, 1, 1)
             && entry.name.eq_ignore_ascii_case("Flash compensation")
-            && let Some(value) = mapped
         {
-            return Meaning {
-                status: Status::Candidate,
-                fields: vec![(entry.name.clone(), value.clone())],
-                source: FLASH_LABEL_CONFLICT.into(),
-                ..Meaning::default()
-            };
+            let mut found = sony_reference::observed_menu(scope, record)
+                .or_else(|| reference(scope, record))
+                .unwrap_or_default();
+            if let Some(value) = mapped {
+                found
+                    .field_statuses
+                    .resize(found.fields.len(), found.status);
+                found.fields.push((
+                    format!("{} (disputed local annotation)", entry.name),
+                    value.clone(),
+                ));
+                found.field_statuses.push(Status::Candidate);
+                found.conflict = Some(FLASH_LABEL_CONFLICT);
+            }
+            return found;
         }
         // Keep verified decoders for other values of the same record.
         if mapped.is_none()
@@ -565,8 +632,10 @@ pub(super) fn meaning(
         .or_else(|| sony_picture::record(scope, record))
         .or_else(|| sony_memory::record(scope, record))
         .or_else(|| sony_shortcuts::record(scope, record))
+        .or_else(|| sony_reference::observed_menu(scope, record))
         .or_else(|| sony_reference::from_published_profile(scope, record))
         .or(memory_match)
+        .or_else(|| sony_reference::array_reference(scope, record))
         .or_else(|| reference(scope, record))
         .unwrap_or_default()
 }
@@ -588,8 +657,20 @@ pub(super) struct Entry {
 pub(super) struct LocalMap {
     version: u8,
     pub entries: BTreeMap<String, Entry>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    memory_observations: BTreeMap<String, BTreeMap<usize, MemoryObservation>>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct MemoryObservation {
+    pub registered: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selectable: Option<bool>,
 }
 impl LocalMap {
+    pub(super) fn memory(&self, digest: &str, section: usize) -> Option<MemoryObservation> {
+        self.memory_observations.get(digest)?.get(&section).copied()
+    }
     pub(super) fn load(root: &Path) -> Result<Self, String> {
         let file = match File::open(root.join("mapping.json")) {
             Ok(f) => f,
@@ -597,6 +678,7 @@ impl LocalMap {
                 return Ok(Self {
                     version: 1,
                     entries: BTreeMap::new(),
+                    memory_observations: BTreeMap::new(),
                 });
             }
             Err(e) => return Err(e.to_string()),
@@ -677,10 +759,13 @@ mod tests {
             name: "Flash Compensation".into(),
             values: BTreeMap::from([("01".into(), "-2.7 EV".into())]),
         };
+        let decoded = meaning(scope, row, Some(&owner), None);
+        assert_eq!(decoded.fields[0], ("Exposure step".into(), "0.3 EV".into()));
         assert_eq!(
-            meaning(scope, row, Some(&owner), None).status,
-            Status::Candidate
+            decoded.field_statuses,
+            [Status::Confirmed, Status::Candidate]
         );
+        assert_eq!(decoded.reference_id.as_deref(), Some("0x0344"));
         let measured = meaning(
             scope,
             Record {
@@ -858,7 +943,11 @@ mod tests {
             offset: 0,
         };
         let mut sections = vec![vec![r(&[1])]; 8];
-        assert!(memory_matches(scope, &sections).is_empty());
+        assert!(
+            memory_matches(scope, &sections)[&0x02f1]
+                .source
+                .contains("Mustard")
+        );
         sections[1][0].data = &[0];
         let m = memory_matches(scope, &sections).remove(&0x02f1).unwrap();
         assert_eq!(
@@ -869,6 +958,7 @@ mod tests {
         assert!(memory_matches(scope, &sections).is_empty());
         sections[7].pop();
         sections[1][0].data = &[254];
+        sections[7][0].data = &[254];
         assert!(memory_matches(scope, &sections).is_empty());
         assert!(
             memory_matches(

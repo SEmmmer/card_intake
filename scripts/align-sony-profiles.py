@@ -6,6 +6,7 @@ Print α7R VI start, end and corresponding α1 II start, in record-ID order.
 
 import argparse
 import hashlib
+import json
 import struct
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -91,15 +92,55 @@ def corroborating_values(old, new, low, high, shift):
     return witnesses
 
 
+def memory_signatures(sections):
+    mapping_dir = Path(__file__).resolve().parents[1] / "crates/core/src/profiles/mapping"
+    load = lambda name: json.loads((mapping_dir / name).read_text(encoding="utf-8"))
+    groups = load("ilce-7rm6-1.00.json")["usb_groups"] + load("ilce-7rm6-a-mode.json")
+    result = {}
+    for group in groups:
+        ids = group["ids"]
+        shapes = group.get("shapes", {})
+        found = {b"".join(rows[k][2] for k in ids).hex().upper() for rows in sections[1:]
+                 if all(k in rows and rows[k][:2] == tuple(shapes.get(str(k), (1, 1))) for k in ids)}
+        witnessed = sorted(found.intersection(group["values"]))
+        if len(witnessed) >= 2:
+            result[group["name"]] = witnessed
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("alpha1ii", type=Path)
     parser.add_argument("alpha7rvi", type=Path)
+    parser.add_argument("--memory-signatures", type=Path,
+                        help="write distinct complete tuples matching measured global values")
     args = parser.parse_args()
     old = read_sections(args.alpha1ii, "d9060b31b44d56e28464c3ffd9694d7a2127f2016a24e490a34eb5a4b2b8f64b")
     new = read_sections(args.alpha7rvi, "05ce9ad7d393af0437aa0181b1672d423269410b041f9c84211cff0dcdc2aa03")
+    if args.memory_signatures:
+        args.memory_signatures.write_text(json.dumps(memory_signatures(new), indent=2) + "\n", encoding="utf-8")
     ranges = [(lo, hi, lo - shift) for lo, hi, shift in matching_runs(inventory(old), inventory(new))
               if len(corroborating_values(old, new, lo, hi, shift)) >= 2]
+    # These smaller runs have additional semantic witnesses. On the α7R VI,
+    # independent USB changes locate monitor brightness and grid display in the
+    # first, and ISO and focus-area linked records in the second. The third
+    # contains two distinct rare payloads and a tested movie-format flag.
+    for width, lo, hi, shift, anchors in [
+        (9, 0x0018, 0x0076, 0, (0x0052, 0x0068)),
+        (19, 0x1035, 0x1063, 0x59, (0x1037, 0x1043)),
+        (13, 0x167b, 0x16ad, -1, (0x16ad,)),
+    ]:
+        if (lo, hi, shift) not in matching_runs(inventory(old), inventory(new), width):
+            raise ValueError("anchored run lost its unique bidirectional alignment")
+        if any(new[0][k][:2] != old[0][k - shift][:2] for k in anchors):
+            raise ValueError("anchor shape mismatch")
+        if lo == 0x167b and len(corroborating_values(old, new, lo, hi, shift)) < 2:
+            raise ValueError("missing independent payload witnesses")
+        ranges.append((lo, hi, lo - shift))
+    ranges.sort()
+    for candidate in [(0x127c, 0x130c, 0xdd), (0x13d8, 0x142e, 0xd9)]:
+        if candidate not in matching_runs(inventory(old), inventory(new), 19):
+            raise ValueError("unverified candidate lost its unique 19-record neighborhood")
     if any(hi >= next_lo or start + hi - lo >= next_start
            for (lo, hi, start), (next_lo, _, next_start) in zip(ranges, ranges[1:])):
         raise ValueError("Overlapping reference alignments")

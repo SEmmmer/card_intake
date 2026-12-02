@@ -34,7 +34,10 @@ window.mountSonyModeDial = function (api) {
     const key = kind + " " + slot;
     const record = kind && api.menu()?.memories?.find((m) => m.name === key || m.name.startsWith(key + " · "));
     const title = kind ? (api.value(key + " title") ?? record?.name.slice(key.length + 3)) : "";
-    return { slot, title: title || "", fields: record?.fields || [], matches: record?.matches || {} };
+    return { slot, title: title || "", fields: record?.fields || [], matches: record?.matches || {},
+      estimated_position: record?.estimated_position || false, observation:record?.observation ||
+        (api.medium() === "sq" && api.menu()?.other_banks_unregistered ? { registered:false } : undefined),
+      focus_area_limits:record?.focus_area_limits || [] };
   }
   function name(value) {
     const mr = memory(value);
@@ -47,9 +50,14 @@ window.mountSonyModeDial = function (api) {
     return [...regular, ...memoryCodes];
   }
   function selectMenu(value) {
-    if (position !== "menu" || !options().includes(value)) return false;
+    if (position !== "menu" || !options().includes(value) || unavailable(value)) return false;
     menuSelection[api.medium()] = value;
     return true;
+  }
+  function unavailable(value) {
+    const o = memory(value)?.observation;
+    return o?.registered === false ? api.l("Unregistered","未注册") :
+      o?.selectable === false ? api.l("Selection disabled","已禁用选择") : "";
   }
   const buttons = stops.map((stop, i) => {
     const b = document.createElement("button");
@@ -180,5 +188,5 @@ window.mountSonyModeDial = function (api) {
   });
   action.addEventListener("click", () => api.changed(position, true));
   render();
-  return { render, code, name, options, selectMenu, memory, viaMenu: () => position === "menu" };
+  return { render, code, name, options, selectMenu, unavailable, memory, viaMenu: () => position === "menu" };
 };
