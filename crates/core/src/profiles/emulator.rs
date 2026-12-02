@@ -68,6 +68,29 @@ pub struct Reading {
     pub field_statuses: Vec<mapping::Status>,
 }
 
+impl Reading {
+    fn from_meaning(id: u16, meaning: mapping::Meaning) -> Option<Self> {
+        use mapping::Status;
+        let origin = match meaning.status {
+            Status::Confirmed if !meaning.field_statuses.is_empty() => "camera",
+            Status::ProfileInference if !meaning.field_statuses.is_empty() => "same_model",
+            Status::Candidate | Status::Unknown if !meaning.field_statuses.is_empty() => {
+                "unverified"
+            }
+            Status::Confirmed if meaning.source == "Local mapping" => "local",
+            Status::Reference => "reference",
+            Status::ProfileInference if meaning.reference_id.is_some() => "same_model",
+            _ => return None,
+        };
+        Some(Self {
+            id,
+            origin,
+            fields: meaning.fields,
+            field_statuses: meaning.field_statuses,
+        })
+    }
+}
+
 #[derive(Serialize)]
 pub struct Menu {
     pub controls: Vec<Control>,
@@ -202,24 +225,15 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
             if !fields.is_empty() || !matches.is_empty() {
                 for &r in rows
                     .iter()
-                    .filter(|r| matches!(r.id, 0x01b6..=0x01d0 | 0x13d8..=0x13ea))
+                    .filter(|r| mapping::sony_focus_limits::is_flag(r.id))
                 {
                     let m = mapping::meaning(scope, r, None, None);
                     if m.fields
-                        .iter()
-                        .all(|(name, _)| name.starts_with("Focus Area Limit:"))
-                        && !m.fields.is_empty()
+                        .first()
+                        .is_some_and(|(name, _)| name.starts_with("Focus Area Limit:"))
+                        && let Some(reading) = Reading::from_meaning(r.id, m)
                     {
-                        focus_area_limits.push(Reading {
-                            id: r.id,
-                            origin: if m.status == mapping::Status::Reference {
-                                "reference"
-                            } else {
-                                "unverified"
-                            },
-                            fields: m.fields,
-                            field_statuses: m.field_statuses,
-                        });
+                        focus_area_limits.push(reading);
                     }
                 }
                 matches.extend(
@@ -262,25 +276,9 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
             });
             meaning.field_statuses.pop();
         }
-        let origin = match meaning.status {
-            mapping::Status::Confirmed if !meaning.field_statuses.is_empty() => "camera",
-            mapping::Status::ProfileInference if !meaning.field_statuses.is_empty() => "same_model",
-            mapping::Status::Candidate | mapping::Status::Unknown
-                if !meaning.field_statuses.is_empty() =>
-            {
-                "unverified"
-            }
-            mapping::Status::Confirmed if meaning.source == "Local mapping" => "local",
-            mapping::Status::Reference => "reference",
-            mapping::Status::ProfileInference if meaning.reference_id.is_some() => "same_model",
-            _ => continue,
-        };
-        readings.push(Reading {
-            id: record.id,
-            origin,
-            fields: meaning.fields,
-            field_statuses: meaning.field_statuses,
-        });
+        if let Some(reading) = Reading::from_meaning(record.id, meaning) {
+            readings.push(reading);
+        }
     }
     Ok(Menu {
         controls,

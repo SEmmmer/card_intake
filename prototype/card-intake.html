@@ -1810,7 +1810,7 @@ window.sonyMenuCatalog = [
     ] },
     { name: ["Focus Area", "对焦区域"], referenceRecords: [0x0F5E, 0x0F60, 0x0F62, 0x0F64], items: [
       {"name": ["Focus Area", "对焦区域"], "mode": "both", "controls": ["Focus area"], "records": [0x03A7, 0x04F5, 0x04F7, 0x0E96, 0x0E98, 0x0E9A, 0x0E9C, 0x0E9E, 0x0EA0, 0x0EA2, 0x0EA4, 0x0EA6, 0x0F80, 0x0F82, 0x0F84, 0x0F86, 0x0F88, 0x0F8A, 0x0F8C, 0x0F8E, 0x0F90, 0x0F94, 0x0F96, 0x0F98, 0x0F9A, 0x0F9C, 0x0F9E, 0x0FA0, 0x0FA2, 0x0FA4, 0x0FA8, 0x0FAA, 0x0FAC, 0x0FAE, 0x0FB0, 0x0FB2, 0x0FB4, 0x0FB6, 0x0FB8, 0x13BD, 0x13EE, 0x13F0, 0x13F2, 0x13F4, 0x13F6, 0x13F8, 0x13FA, 0x13FC, 0x13FE]},
-      {"name": ["Focus Area Limit", "对焦区域限制"], "mode": "both", "records": [0x01B6, 0x01B8, 0x01BA, 0x01BC, 0x01BE, 0x01C0, 0x01C2, 0x01C4, 0x01C6, 0x01C8, 0x01CA, 0x01CC, 0x01CE, 0x01D0, 0x13D8, 0x13DA, 0x13DC, 0x13DE, 0x13E0, 0x13E2, 0x13E4, 0x13E6, 0x13E8, 0x13EA]},
+      {"name": ["Focus Area Limit", "对焦区域限制"], "mode": "both", "focusAreaLimit": true, "records": [0x01B6, 0x01B8, 0x01BA, 0x13DA, 0x01C0, 0x01BE, 0x01BC, 0x13D8, 0x01C2, 0x13DC, 0x13DE, 0x13E0, 0x01C4, 0x01C6, 0x01C8, 0x13E4, 0x01CE, 0x01CC, 0x01CA, 0x13E2, 0x01D0, 0x13E6, 0x13E8, 0x13EA]},
       {"name": ["Switch V/H AF Area", "换垂直和水平AF区"], "mode": "still", "records": [0x03A9]},
       {"name": ["Focus Area Color", "对焦边框颜色"], "mode": "both", "records": [0x03AB]},
       {"name": ["AF Area Registration", "AF区域注册功能"], "mode": "still", "camera": true, "records": [0x03AD, 0x0EAE, 0x0EB0, 0x0EB2, 0x0EB4, 0x0EB6, 0x0EB8, 0x0FBA, 0x0FBC, 0x0FBE, 0x0FC0, 0x0FC2, 0x0FC4, 0x0FC6, 0x0FC8, 0x0FCA, 0x1406, 0x1408, 0x140A]},
@@ -2527,6 +2527,8 @@ window.mountSonyScreen = function (host, api) {
     "Spot: Large": "点测光：大",
     "Spot: Standard": "点测光：标准",
     "Spot XS": "点：XS",
+    "Tracking: Center Fix": "跟踪：中间固定",
+    "Expand Spot": "扩展点",
     "Balanced emphasis": "平衡强调",
     Release: "释放优先",
     "Focus priority": "对焦优先",
@@ -2730,6 +2732,7 @@ window.mountSonyScreen = function (host, api) {
       return l("S HD: 6M / HS HD: 9M", "S HD：6M / HS HD：9M");
     if (language !== "zh") return val;
     if (words[val]) return words[val];
+    if (val.endsWith(" (inferred)")) return value(val.slice(0, -" (inferred)".length)) + "（推定）";
     const menuValue = {"Series":"系列","Date + Title":"日期＋标题","Icon display: Left":"图标显示：左侧",
       "Icon display: Right":"图标显示：右侧","Flip":"翻转","Allowed (ticked)":"已勾选","Excluded":"未勾选"}[val];
     if (menuValue) return menuValue;
@@ -2881,15 +2884,27 @@ window.mountSonyScreen = function (host, api) {
       }
     }
   }
-  function evidence(item) {
+  function focusLimitRows(item) {
     const mr = dial.memory();
-    if (mr) {
-      const rows = (mr.focus_area_limits || []).filter(r => item.records?.includes(r.id));
-      return Object.keys(origins).flatMap(origin => {
-        const records = rows.filter(r => r.origin === origin);
-        return records.length ? [{name:origins[origin], origin, recordsToShow:records}] : [];
-      });
+    indexReadings();
+    const options = [];
+    for (const id of item.records) {
+      const reading = mr ? mr.focus_area_limits.find(r => r.id === id) : byId.get(id)?.[0];
+      const field = reading?.fields.find(([name]) => name.startsWith("Focus Area Limit: "));
+      if (!field) continue;
+      const name = field[0].slice("Focus Area Limit: ".length);
+      const tracking = name.startsWith("Tracking: ");
+      if (tracking && mode !== "still") continue;
+      const area = tracking ? name.slice("Tracking: ".length) : name;
+      const label = {Wide:"广域", Zone:"区", "Center Fix":"中间固定", "Expand Spot":"扩展点"}[area]
+        || area.replace(/^Spot:? /, "点 ").replace(/^Custom /, "自定义 ");
+      options.push({name:[name, (tracking ? "跟踪：" : "") + label], reading:field[1], recordId:id,
+        origin:reading.field_statuses?.[0] === "unknown" ? "unknown" : reading.origin});
     }
+    return options;
+  }
+  function evidence(item) {
+    if (dial.memory()) return [];
     if (!item.records && !item.controls && !item.localNames) return [];
     indexReadings();
     const rows = (item.records || []).flatMap(id => byId.get(id) || []);
@@ -2918,6 +2933,7 @@ window.mountSonyScreen = function (host, api) {
     return saved;
   }
   function children(item) {
+    if (item.focusAreaLimit) return focusLimitRows(item);
     if (item.custom) {
       if (dial.memory()) return [];
       indexReadings();
@@ -3017,6 +3033,7 @@ window.mountSonyScreen = function (host, api) {
     return item.camera ? "camera" : "gap";
   }
   function display(item) {
+    if (item.focusAreaLimit && children(item).length) return "›";
     if (item.custom) return "›";
     if (item.assignment) return assignment(item);
     if (item.shootMode)

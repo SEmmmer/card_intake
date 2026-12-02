@@ -541,6 +541,45 @@ test('the menu keeps references and conflicting annotations read-only and scoped
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_current_profile','write_edited_profile'].includes(c.command)));
 });
 
+test('focus limits use the selected memory and omit tracking on movie and S&Q pages', async t => {
+  const base={id:'saved',key:'camera',digest:'focus',label:'Focus limits',changes:[]};
+  const options=[
+    [0x01b6,'Wide'],[0x01b8,'Zone'],[0x01ba,'Center Fix'],[0x01c2,'Expand Spot'],
+    [0x01c8,'Tracking: Center Fix'],[0x13d8,'Spot: XS'],[0x13da,'Spot: XL'],
+    [0x13e2,'Tracking: Spot XS']
+  ];
+  const page=checked=>options.map(([id,name])=>({id,origin:id===0x13e2?'reference':'camera',
+    fields:[['Focus Area Limit: '+name,checked.includes(id)?'Allowed (ticked)':'Excluded']]}));
+  const memories=[
+    {name:'Still MR1',fields:[['Focus area','Tracking: Center Fix (inferred)']],focus_area_limits:page([0x01b6,0x13d8,0x01c8])},
+    {name:'Still MR2',fields:[],focus_area_limits:page([0x01b6,0x01b8,0x13da,0x13d8])},
+    {name:'Movie MR1',fields:[['Focus area','Expand Spot (inferred)']],focus_area_limits:page([0x01b6,0x01b8,0x01c2,0x01c8])}
+  ];
+  const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
+    open_profile_emulator:async()=>({versions:[base],controls:[],memories,readings:page([0x01b6,0x01b8,0x01ba,0x13d8])})}});
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  function checkPage(medium,stop,expected,size) {
+    a.$('[data-mode="'+medium+'"]').click();
+    a.$('[data-detent="'+stop+'"]').click();
+    if (stop==='1') assert.match(a.$('.sony-detail').textContent,
+      medium==='still'?/跟踪：中间固定（推定）/:/扩展点（推定）/);
+    a.type('#emu-search','对焦区域限制');
+    a.$('#emu-screen [data-area=result]').click();
+    const rows=Array.from(a.window.document.querySelectorAll('#emu-screen [data-area=entry]'));
+    assert.equal(rows.length,size);
+    assert.deepEqual(rows.filter(r=>r.querySelector('b').textContent==='已勾选')
+      .map(r=>r.querySelector('span').textContent),expected);
+    if (medium!=='still') assert.ok(rows.every(r=>!r.textContent.includes('跟踪')));
+  }
+  checkPage('still','A',['广域','区','中间固定','点 XS'],8);
+  checkPage('still','1',['广域','点 XS','跟踪：中间固定'],8);
+  checkPage('still','2',['广域','区','点 XL','点 XS'],8);
+  checkPage('movie','1',['广域','区','扩展点'],6);
+  checkPage('movie','2',[],0);
+  checkPage('sq','A',['广域','区','中间固定','点 XS'],6);
+  assert.equal(a.$('#emu-count').textContent,'0');
+});
+
 test('custom assignments keep their body positions, Fn cell addresses and shooting banks', async t => {
   const base={id:'keys',key:'body',digest:'fixture',label:'Studio',changes:[]};
   const reading=(id,n,v,origin='reference')=>({id,origin,fields:[[n,v]]});

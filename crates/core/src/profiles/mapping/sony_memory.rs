@@ -5,7 +5,7 @@ use super::{BODY, Meaning, Record, Scope, Status, records};
 pub(super) const PUBLIC: &str = "https://www.amustard.com/underwater-settings-for-sony-a7r-vi/";
 const MOVIE_SOURCE: &str =
     "Owner-identified movie memories and the recording formats and frame rates in their titles";
-const STILL: [usize; 10] = [1, 2, 3, 13, 14, 15, 16, 17, 18, 19];
+pub(super) const STILL: [usize; 10] = [1, 2, 3, 13, 14, 15, 16, 17, 18, 19];
 // Both named banks start with a group of three. The public still bank then
 // occupies seven consecutive sections. The owner's first five movie titles
 // anchor the second bank; five further exposure blocks end at section 26.
@@ -222,6 +222,7 @@ pub(in crate::profiles) fn highlights(
     let Some((kind, _, _)) = slot else {
         return out;
     };
+    out.extend(super::sony_focus_limits::selected_area(kind, rows));
     if kind == "Movie" {
         if !estimated_position(scope.section) {
             out.extend(rows.iter().filter_map(|&r| movie_value(r)));

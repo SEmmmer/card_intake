@@ -7,6 +7,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::sync::LazyLock;
 pub(super) mod editor;
+pub(super) mod sony_focus_limits;
 pub(super) mod sony_looks;
 pub(super) mod sony_memory;
 pub(super) mod sony_picture;
@@ -605,6 +606,10 @@ pub(super) fn meaning(
             && let Some(known) = built_in(scope, record)
                 .or_else(|| usb_member(scope, record).filter(|m| m.status == Status::Confirmed))
                 .or_else(|| {
+                    sony_focus_limits::record(scope, record)
+                        .filter(|m| m.status == Status::Confirmed)
+                })
+                .or_else(|| {
                     sony_shortcuts::record(scope, record).filter(|m| m.status == Status::Confirmed)
                 })
         {
@@ -628,6 +633,7 @@ pub(super) fn meaning(
     }
     built_in(scope, record)
         .or_else(|| usb_member(scope, record))
+        .or_else(|| sony_focus_limits::record(scope, record))
         .or_else(|| sony_looks::record(scope, record))
         .or_else(|| sony_picture::record(scope, record))
         .or_else(|| sony_memory::record(scope, record))

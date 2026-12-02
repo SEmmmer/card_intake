@@ -91,6 +91,8 @@ window.mountSonyScreen = function (host, api) {
     "Spot: Large": "点测光：大",
     "Spot: Standard": "点测光：标准",
     "Spot XS": "点：XS",
+    "Tracking: Center Fix": "跟踪：中间固定",
+    "Expand Spot": "扩展点",
     "Balanced emphasis": "平衡强调",
     Release: "释放优先",
     "Focus priority": "对焦优先",
@@ -294,6 +296,7 @@ window.mountSonyScreen = function (host, api) {
       return l("S HD: 6M / HS HD: 9M", "S HD：6M / HS HD：9M");
     if (language !== "zh") return val;
     if (words[val]) return words[val];
+    if (val.endsWith(" (inferred)")) return value(val.slice(0, -" (inferred)".length)) + "（推定）";
     const menuValue = {"Series":"系列","Date + Title":"日期＋标题","Icon display: Left":"图标显示：左侧",
       "Icon display: Right":"图标显示：右侧","Flip":"翻转","Allowed (ticked)":"已勾选","Excluded":"未勾选"}[val];
     if (menuValue) return menuValue;
@@ -445,15 +448,27 @@ window.mountSonyScreen = function (host, api) {
       }
     }
   }
-  function evidence(item) {
+  function focusLimitRows(item) {
     const mr = dial.memory();
-    if (mr) {
-      const rows = (mr.focus_area_limits || []).filter(r => item.records?.includes(r.id));
-      return Object.keys(origins).flatMap(origin => {
-        const records = rows.filter(r => r.origin === origin);
-        return records.length ? [{name:origins[origin], origin, recordsToShow:records}] : [];
-      });
+    indexReadings();
+    const options = [];
+    for (const id of item.records) {
+      const reading = mr ? mr.focus_area_limits.find(r => r.id === id) : byId.get(id)?.[0];
+      const field = reading?.fields.find(([name]) => name.startsWith("Focus Area Limit: "));
+      if (!field) continue;
+      const name = field[0].slice("Focus Area Limit: ".length);
+      const tracking = name.startsWith("Tracking: ");
+      if (tracking && mode !== "still") continue;
+      const area = tracking ? name.slice("Tracking: ".length) : name;
+      const label = {Wide:"广域", Zone:"区", "Center Fix":"中间固定", "Expand Spot":"扩展点"}[area]
+        || area.replace(/^Spot:? /, "点 ").replace(/^Custom /, "自定义 ");
+      options.push({name:[name, (tracking ? "跟踪：" : "") + label], reading:field[1], recordId:id,
+        origin:reading.field_statuses?.[0] === "unknown" ? "unknown" : reading.origin});
     }
+    return options;
+  }
+  function evidence(item) {
+    if (dial.memory()) return [];
     if (!item.records && !item.controls && !item.localNames) return [];
     indexReadings();
     const rows = (item.records || []).flatMap(id => byId.get(id) || []);
@@ -482,6 +497,7 @@ window.mountSonyScreen = function (host, api) {
     return saved;
   }
   function children(item) {
+    if (item.focusAreaLimit) return focusLimitRows(item);
     if (item.custom) {
       if (dial.memory()) return [];
       indexReadings();
@@ -581,6 +597,7 @@ window.mountSonyScreen = function (host, api) {
     return item.camera ? "camera" : "gap";
   }
   function display(item) {
+    if (item.focusAreaLimit && children(item).length) return "›";
     if (item.custom) return "›";
     if (item.assignment) return assignment(item);
     if (item.shootMode)

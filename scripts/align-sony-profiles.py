@@ -137,10 +137,18 @@ def main():
         if lo == 0x167b and len(corroborating_values(old, new, lo, hi, shift)) < 2:
             raise ValueError("missing independent payload witnesses")
         ranges.append((lo, hi, lo - shift))
-    ranges.sort()
     for candidate in [(0x127c, 0x130c, 0xdd), (0x13d8, 0x142e, 0xd9)]:
         if candidate not in matching_runs(inventory(old), inventory(new), 19):
             raise ValueError("unverified candidate lost its unique 19-record neighborhood")
+    # XS and XL vary independently across the owner's four menu readouts.
+    # The ten contiguous Focus Area Limit flags share this alignment; the
+    # custom-area records after them still have only a structural candidate.
+    flags = range(0x13d8, 0x13eb, 2)
+    if any(rows[section][key - delta][:2] != (1, 1) for rows, delta in ((new, 0), (old, 0xd9))
+           for section in range(len(rows)) for key in flags):
+        raise ValueError("unexpected shape in the anchored focus-area flags")
+    ranges.append((0x13d8, 0x13ea, 0x12ff))
+    ranges.sort()
     if any(hi >= next_lo or start + hi - lo >= next_start
            for (lo, hi, start), (next_lo, _, next_start) in zip(ranges, ranges[1:])):
         raise ValueError("Overlapping reference alignments")

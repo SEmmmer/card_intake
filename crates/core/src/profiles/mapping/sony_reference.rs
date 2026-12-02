@@ -17,6 +17,7 @@ const RANGES: &[(u16, u16, u16)] = &[
     (0x1066, 0x10a2, 0x1010),
     (0x116d, 0x1276, 0x108f),
     (0x1388, 0x13c3, 0x12ac),
+    (0x13d8, 0x13ea, 0x12ff),
     (0x1545, 0x1601, 0x147c),
     (0x167b, 0x16ad, 0x167c),
 ];
@@ -37,7 +38,7 @@ pub(super) fn aligned_id(id: u16) -> Option<u16> {
 pub(super) fn structural_candidate(id: u16) -> Option<u16> {
     match id {
         0x127c..=0x130c => Some(id - 0x00dd),
-        0x13d8..=0x142e => Some(id - 0x00d9),
+        0x13ec..=0x142e => Some(id - 0x00d9),
         _ => None,
     }
 }
@@ -452,7 +453,7 @@ mod tests {
     #[test]
     fn common_boolean_neighborhoods_remain_candidates() {
         let r = Record {
-            id: 0x13da,
+            id: 0x1282,
             size: 1,
             count: 1,
             data: &[1],
@@ -462,7 +463,7 @@ mod tests {
         let candidate = reference(scope(0), r).unwrap();
         assert_eq!(candidate.status, Status::Candidate);
         assert_eq!(candidate.field_statuses, [Status::Candidate]);
-        assert_eq!(candidate.fields[0].1, "Excluded");
+        assert_eq!(candidate.fields[0].1, "Off");
         let new_code = reference(scope(0), Record { data: &[125], ..r }).unwrap();
         assert_eq!(new_code.field_statuses, [Status::Unknown]);
     }
