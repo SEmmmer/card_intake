@@ -61,6 +61,8 @@ pub struct Reading {
     pub id: u16,
     pub origin: &'static str,
     pub fields: Vec<(String, String)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub field_statuses: Vec<mapping::Status>,
 }
 
 #[derive(Serialize)]
@@ -209,6 +211,13 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
         *occurrence += 1;
         let meaning = mapping::meaning(global, record, owner, None);
         let origin = match meaning.status {
+            mapping::Status::Confirmed if !meaning.field_statuses.is_empty() => "camera",
+            mapping::Status::ProfileInference if !meaning.field_statuses.is_empty() => "same_model",
+            mapping::Status::Candidate | mapping::Status::Unknown
+                if !meaning.field_statuses.is_empty() =>
+            {
+                "unverified"
+            }
             mapping::Status::Confirmed if meaning.source == "Local mapping" => "local",
             mapping::Status::Candidate if meaning.source == mapping::FLASH_LABEL_CONFLICT => {
                 "conflict"
@@ -221,6 +230,7 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
             id: record.id,
             origin,
             fields: meaning.fields,
+            field_statuses: meaning.field_statuses,
         });
     }
     Ok(Menu {

@@ -454,10 +454,18 @@
   gap: clamp(10px, 2cqw, 20px);
 }
 .custom-fn h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .6em;
   margin: 0 0 .4em;
   color: var(--key-accent);
   font-size: .84em;
   font-weight: 600;
+}
+.custom-fn-current {
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 .custom-fn-grid {
   display: grid;

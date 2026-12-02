@@ -28,6 +28,28 @@ pub(super) fn aligned_id(id: u16) -> Option<u16> {
     (lo..=hi).contains(&id).then(|| start + (id - lo))
 }
 
+// The two ordered menus in the published α7R VI export use different codes
+// for some functions. Keep the record ID as part of the lookup.
+pub(super) fn published_shortcut(id: u16, value: u32) -> Option<&'static str> {
+    Some(match (id, value) {
+        (0x045a | 0x0ca0, 0x00bc) => "Shutter Type",
+        (0x045a | 0x0ca0, 0x010c) => "Flash Mode",
+        (0x045a | 0x0ca0, 0x010f) => "Wireless Flash",
+        (0x045a | 0x0ca0, 0x011c) => "Creative Look",
+        (0x045a, 0x013a) => "Subject Recognition in AF",
+        (0x045a, 0x012e) => "Focus Area",
+        (0x045a, 0x013b) => "Recognition Target",
+        (0x045a, 0x0821) => "Pre-Capture",
+        (0x045a, 0x0117) => "White Balance",
+        (0x045a, 0x00e8) | (0x0ca0, 0x00e7) => "Live View Display",
+        (0x045a, 0x00f7) => "ISO",
+        (0x045a, 0x03a7) => "Shooting Mode",
+        (0x0ca0, 0x026e) => "Auto Review",
+        (0x0ca0, 0x0129) => "AF with Shutter",
+        _ => return None,
+    })
+}
+
 pub(super) fn from_published_profile(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     if !scope.matches_body_global() {
         return None;
@@ -35,39 +57,21 @@ pub(super) fn from_published_profile(scope: Scope<'_>, r: Record<'_>) -> Option<
     let old = aligned_id(r.id)?;
     let rules = REFERENCE.rules.get(&(false, old, r.size, r.count))?;
     let fields = match (r.id, r.size, r.count) {
-        (0x045a, 4, 12) | (0x0ca0, 4, 7) => {
-            // These two arrays match the author's two ordered menus. The same
-            // shortcut can have a different ID in Fn and My Menu.
+        (0x0ca0, 4, 7) => {
             let mut fields = Vec::new();
             for (index, bytes) in r.data.chunks_exact(4).enumerate() {
                 let value = u32::from_le_bytes(bytes.try_into().ok()?);
                 let rule = rules.iter().find(|v| v.index == Some(index as u16))?;
-                let label = match (r.id, value) {
-                    (_, 0x00bc) => "Shutter Type",
-                    (_, 0x010c) => "Flash Mode",
-                    (_, 0x010f) => "Wireless Flash",
-                    (_, 0x011c) => "Creative Look",
-                    (0x045a, 0x013a) => "Subject Recognition in AF",
-                    (0x045a, 0x012e) => "Focus Area",
-                    (0x045a, 0x013b) => "Recognition Target",
-                    (0x045a, 0x0821) => "Pre-Capture",
-                    (0x045a, 0x0117) => "White Balance",
-                    (0x045a, 0x00e8) | (0x0ca0, 0x00e7) => "Live View Display",
-                    (0x045a, 0x00f7) => "ISO",
-                    (0x045a, 0x03a7) => "Shooting Mode",
-                    (0x0ca0, 0x026e) => "Auto Review",
-                    (0x0ca0, 0x0129) => "AF with Shutter",
-                    _ => {
-                        let value = REFERENCE.tables[rule.table]
+                let label = published_shortcut(r.id, value)
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| {
+                        REFERENCE.tables[rule.table]
                             .iter()
                             .find(|(v, _)| *v == i64::from(value))
                             .map(|(_, name)| format!("{name} (α1 II reference)"))
-                            .unwrap_or_else(|| format!("Unmapped shortcut (0x{value:04X})"));
-                        fields.push((rule.name.clone(), value));
-                        continue;
-                    }
-                };
-                fields.push((rule.name.clone(), label.into()));
+                            .unwrap_or_else(|| format!("Unmapped shortcut (0x{value:04X})"))
+                    });
+                fields.push((rule.name.clone(), label));
             }
             fields
         }
@@ -91,6 +95,7 @@ pub(super) fn from_published_profile(scope: Scope<'_>, r: Record<'_>) -> Option<
         fields,
         source: PUBLIC.into(),
         reference_id: Some(format!("0x{old:04X}")),
+        ..Meaning::default()
     })
 }
 

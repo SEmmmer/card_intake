@@ -11,6 +11,7 @@ pub(super) mod sony_looks;
 pub(super) mod sony_memory;
 pub(super) mod sony_picture;
 mod sony_reference;
+mod sony_shortcuts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -30,6 +31,9 @@ pub enum Status {
 pub struct Meaning {
     pub status: Status,
     pub fields: Vec<(String, String)>,
+    /// When a shortcut record mixes evidence, each status belongs to the field at the same index.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub field_statuses: Vec<Status>,
     pub source: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reference_id: Option<String>,
@@ -40,6 +44,7 @@ impl Default for Meaning {
         Self {
             status: Status::Unknown,
             fields: Vec::new(),
+            field_statuses: Vec::new(),
             source: String::new(),
             reference_id: None,
         }
@@ -167,7 +172,7 @@ impl UsbGroup {
             } else {
                 self.source()
             },
-            reference_id: None,
+            ..Meaning::default()
         }
     }
 }
@@ -294,7 +299,7 @@ pub(super) fn built_in(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         status: rule.status,
         fields: vec![(rule.name.clone(), value)],
         source: rule.source.clone(),
-        reference_id: None,
+        ..Meaning::default()
     })
 }
 
@@ -372,7 +377,7 @@ pub(super) fn memory_matches(
                 status: Status::GlobalMatch,
                 fields: vec![(group.name.clone(),label.clone())],
                 source: "At least two memory values in this file match complete encodings measured in still-photo A. The function in this memory is unverified.".into(),
-                reference_id: None,
+                ..Meaning::default()
             });
         }
     }
@@ -395,7 +400,7 @@ fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
                 "Changing this setting also changed this record. Its individual role is unverified.".into(),
             )],
             source: group.source(),
-            reference_id: None,
+            ..Meaning::default()
         });
     };
     if group.ids.len() == 1 {
@@ -414,7 +419,7 @@ fn usb_member(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             format!("Observed together in {ids}. The role of each record is unverified."),
         )],
         source: group.source(),
-        reference_id: None,
+        ..Meaning::default()
     })
 }
 
@@ -502,6 +507,7 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         fields,
         source: REFERENCE.source.clone(),
         reference_id: aligned.then(|| format!("0x{id:04X}")),
+        ..Meaning::default()
     })
 }
 
@@ -524,13 +530,16 @@ pub(super) fn meaning(
                 status: Status::Candidate,
                 fields: vec![(entry.name.clone(), value.clone())],
                 source: FLASH_LABEL_CONFLICT.into(),
-                reference_id: None,
+                ..Meaning::default()
             };
         }
         // Keep verified decoders for other values of the same record.
         if mapped.is_none()
             && let Some(known) = built_in(scope, record)
                 .or_else(|| usb_member(scope, record).filter(|m| m.status == Status::Confirmed))
+                .or_else(|| {
+                    sony_shortcuts::record(scope, record).filter(|m| m.status == Status::Confirmed)
+                })
         {
             return known;
         }
@@ -547,7 +556,7 @@ pub(super) fn meaning(
                     .unwrap_or_else(|| "New raw value · please confirm".into()),
             )],
             source: "Local mapping".into(),
-            reference_id: None,
+            ..Meaning::default()
         };
     }
     built_in(scope, record)
@@ -555,6 +564,7 @@ pub(super) fn meaning(
         .or_else(|| sony_looks::record(scope, record))
         .or_else(|| sony_picture::record(scope, record))
         .or_else(|| sony_memory::record(scope, record))
+        .or_else(|| sony_shortcuts::record(scope, record))
         .or_else(|| sony_reference::from_published_profile(scope, record))
         .or(memory_match)
         .or_else(|| reference(scope, record))

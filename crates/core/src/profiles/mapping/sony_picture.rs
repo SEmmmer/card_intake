@@ -51,7 +51,7 @@ fn meaning(name: String, value: String, status: Status) -> Meaning {
         status,
         fields: vec![(name, value)],
         source: SOURCE.into(),
-        reference_id: None,
+        ..Meaning::default()
     }
 }
 

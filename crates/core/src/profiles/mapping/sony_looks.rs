@@ -89,7 +89,7 @@ fn summary(name: String, values: impl Iterator<Item = (String, Status, i32)>) ->
         status,
         fields: vec![(name, lines.join("\n"))],
         source: SOURCE.into(),
-        reference_id: None,
+        ..Meaning::default()
     })
 }
 

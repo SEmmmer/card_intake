@@ -536,17 +536,24 @@ test('the menu keeps references and conflicting annotations read-only and scoped
 
 test('custom assignments keep their body positions, Fn cell addresses and shooting banks', async t => {
   const base={id:'keys',key:'body',digest:'fixture',label:'Studio',changes:[]};
-  const reading=(id,n,v)=>({id,origin:'reference',fields:[[n,v]]});
+  const reading=(id,n,v,origin='reference')=>({id,origin,fields:[[n,v]]});
   const readings=[
-    {id:0x045A,origin:'same_model',fields:[
-      ['Fn Menu (Still): Lower 2','Not set (α1 II reference)'],['Fn Menu (Still): Upper 1','Creative Look']
+    {id:0x045A,origin:'unverified',field_statuses:['reference','confirmed','confirmed','confirmed'],fields:[
+      ['Fn Menu (Still): Lower 2','Not set'],['Fn Menu (Still): Upper 1','Creative Look'],
+      ['Fn Menu (Still): Upper 5','Image Quality Settings'],['Fn Menu (Still): Lower 6','Rec. Media Settings']
     ]},
     {id:0x0466,origin:'reference',fields:[['Fn Menu (Movie): Upper 3 · element 3','SteadyShot'],
       ['Fn Menu (Movie): Upper 1 · element 1','Follow Fnct Menu'],['Fn Menu (Movie): Upper 2 · element 2','Follow Fnct Menu']]},
-    reading(0x13C3,'Fn Menu (Playback): Lower 6 · element 12','Image Index'),
+    {id:0x13C3,origin:'camera',fields:[['Fn Menu (Playback): Lower 6','Image Index'],
+      ['Fn Menu (Playback): Lower 1','FTP Trans. (This Img.)'],['Fn Menu (Playback): Lower 3','Play Set of Multi Media']]},
     reading(0x0433,'Custom Key (Still): MOVIE Button','ISO'),
     reading(0x044D,'Custom Key (Movie): MOVIE Button','Follow Custom'),
-    reading(0x0459,'Custom Key (Playback): Fn Button','Function Menu'),
+    reading(0x0456,'Custom Key (Playback): AEL Button','Image Index','camera'),
+    reading(0x0457,'Custom Key (Playback): AF-ON Button','Enlarge Image','camera'),
+    reading(0x044F,'Custom Key (Playback): Custom Button 1','Rating','camera'),
+    reading(0x0451,'Custom Key (Playback): Custom Button 3','Protect','camera'),
+    reading(0x0459,'Custom Key (Playback): Fn Button','Function Menu','camera'),
+    reading(0x0452,'Custom Key (Playback): Custom Button 4','Delete','camera'),
     reading(0x0431,'Custom Key (Still): AEL Button','Recall Custom hold 1'),
     reading(0x041C,'Front dial (M mode)','Aperture'),reading(0x041D,'Front dial (other modes)','ISO'),
     reading(0x0428,'Custom Key (Still): Custom Button 5','Not set'),
@@ -566,9 +573,13 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   $('[data-area=tab][aria-label="设置"]').click();
   button('group','操作自定义').click();button('item','Fn菜单设置 · 拍摄').click();
   assert.deepEqual(all('.custom-fn-grid').map(grid=>grid.children.length),[12,12]);
+  const headings=()=>all('.custom-fn-current').map(h=>h.textContent);
+  assert.deepEqual(headings(),['创意外观','']);
   assert.match(entries()[0].textContent,/创意外观/);
   assert.match(entries()[1].textContent,/待解读/);
-  assert.match(entries()[7].textContent,/未设定/);
+  assert.match(entries()[7].textContent,/参考.*未设定/);
+  assert.match(entries()[4].textContent,/影像质量设置/);
+  assert.match(entries()[11].textContent,/摄像媒体设置/);
   assert.match(entries()[12].textContent,/沿用照片.*创意外观/);
   assert.match(entries()[13].textContent,/遵照照片功能菜单/);
   assert.match(entries()[14].textContent,/防抖/);
@@ -576,9 +587,12 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   assert.equal(a.window.document.activeElement,entries()[7]);
   press(entries()[7],'ArrowDown');assert.equal(a.window.document.activeElement,entries()[13]);
   press(entries()[13],'ArrowRight');assert.equal(a.window.document.activeElement,entries()[14]);
+  assert.deepEqual(headings(),['','防抖']);
   entries()[14].click();assert.match($('.sony-detail').textContent,/防抖.*0x0466/);
   back();assert.equal(a.window.document.activeElement,entries()[14]);
   back();button('item','Fn菜单设置 · 播放').click();assert.equal(entries().length,12);
+  assert.match(entries()[6].textContent,/FTP传输（这个影像）/);
+  assert.match(entries()[8].textContent,/多个媒体卡播放设置/);
   assert.match(entries()[11].textContent,/影像索引/);back();
   button('item','自定键/转盘设置 · 静止影像').click();
   assert.equal(button('keypage','后侧1').getAttribute('aria-pressed'),'true');
@@ -593,12 +607,25 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   assert.match(button('entry','MOVIE').textContent,/沿用照片.*ISO/);back();
   button('item','自定义键设置 · 播放').click();
   assert.ok(button('entry','Fn按钮'));assert.equal(button('keypage','镜头'),undefined);
+  assert.deepEqual(all('.custom-key-row').map(row=>row.querySelector('strong').textContent),
+    ['影像索引','放大','分级','保护','功能菜单','删除']);
+  assert.deepEqual(all('.custom-key-spot').map(spot=>spot.getAttribute('aria-label')),
+    ['AEL按钮','AF-ON按钮','C1 自定义按钮','C3 自定义按钮','Fn按钮功能','C4 自定义按钮']);
+  all('.custom-key-spot')[1].click();
+  assert.equal($('.sony-notice strong').textContent,'放大');
+  assert.doesNotMatch($('.sony-notice').textContent,/参考|0x/);
+  back();button('keypage','上侧').click();assert.match(button('entry','MOVIE').textContent,/待解读/);
   back();button('group','转盘自定义').click();button('item','自定键/转盘设置 · 静止影像').click();
   assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
   button('entry','前转盘').click();assert.ok(button('entry','M 模式'));assert.ok(button('entry','其他模式'));
   back();assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
   assert.equal(search('0x0433').some(b=>b.textContent.includes('动态影像')),false);
   for(const q of ['C5','Custom Button 5','0x0428','0x0442','0x0453']) assert.equal(search(q).length,0,q);
+  $('#emu-gaps').click();
+  assert.equal(search('AF-ON按钮').some(row=>row.textContent.includes('自定义键设置 · 播放')),false);
+  assert.equal(search('照片 Fn · 上排 1').length,0);
+  assert.ok(search('照片 Fn · 下排 2').length);
+  $('#emu-gaps').click();
   $('[data-detent="1"]').click();assert.equal(search('0x0433').length,0);
   assert.equal($('#emu-count').textContent,'0');
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_edited_profile'].includes(c.command)));

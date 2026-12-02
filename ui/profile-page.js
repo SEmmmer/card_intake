@@ -362,7 +362,11 @@ window.mountIntakePages = function (api) {
   function renderEntry(container,row) {
     const meta = row.id + " · Offset 0x" + row.offset.toString(16).toUpperCase() + " · " + row.count + " × " + row.size + " bytes";
     const bound = { key, digest:view.digest, section:view.section, offset:row.offset };
-    const data = row.fields.map(([name,value]) => '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + '</div></div>').join("");
+    const data = row.fields.map(([name,value], i) => {
+      const status = row.field_statuses?.[i];
+      const hint = status && status !== "confirmed" && status !== row.status ? ' <small class="muted">' + esc(labels[status]) + '</small>' : '';
+      return '<div><b>' + esc(name) + '</b><div class="prof-value">' + esc(value) + hint + '</div></div>';
+    }).join("");
     const reference = row.reference_id ? ' · α1 II record ' + esc(row.reference_id) : '';
     const mapping = view.raw_pages ? "" : '<p class="prof-meta">' + esc(labels[row.status]) +
       (row.source ? ' · ' + sourceText(row.source) : '') + reference + '</p>';

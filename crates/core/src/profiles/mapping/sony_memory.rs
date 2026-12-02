@@ -14,7 +14,7 @@ fn inference(name: &str, value: String, source: &str) -> Meaning {
         status: Status::ProfileInference,
         fields: vec![(name.into(), value)],
         source: source.into(),
-        reference_id: None,
+        ..Meaning::default()
     }
 }
 

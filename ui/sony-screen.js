@@ -370,6 +370,9 @@ window.mountSonyScreen = function (host, api) {
     return { name: label || [name, controlName(name)], control: name };
   }
   const origins = {
+    camera: ["Camera assignment", "机身分配"],
+    unverified: ["Needs confirmation", "待核实"],
+    unknown: ["Unidentified", "待解读"],
     reference: ["α1 II reference · unverified", "α1 II 参考 · 待核实"],
     same_model: ["Same-model profile comparison", "同型号配置比对"],
     local: ["Local annotation", "本地标注"],
@@ -379,10 +382,10 @@ window.mountSonyScreen = function (host, api) {
   const shortcutNames = {
     "Not set":"未设定", "Follow Fnct Menu":"遵照照片功能菜单", "Follow Custom":"遵照自定义",
     "SteadyShot":"防抖", "Face Memory":"人脸登记", "Image Quality Settings":"影像质量设置",
-    "Anti-flicker Shoot.":"防闪烁拍摄", "Wireless Flash":"无线闪光", "Regist. Face Priority":"已登记人脸优先",
-    "Rec. Media Settings":"记录媒体设置", "Send":"发送", "Playback Filter Condition":"播放筛选条件",
-    "FTP Trans. (This Img.)":"FTP传输（此影像）", "Play Set of Multi Media":"多媒体播放设置",
-    "Display as Group":"按组显示", "Pre-Capture":"预拍摄", "ISO AUTO Min. SS":"ISO AUTO最低快门速度",
+    "Anti-flicker Shoot.":"防闪烁拍摄", "Wireless Flash":"无线闪光", "Regist. Face Priority":"登记的人脸优先",
+    "Rec. Media Settings":"摄像媒体设置", "Send":"发送", "Playback Filter Condition":"播放筛选条件",
+    "FTP Trans. (This Img.)":"FTP传输（这个影像）", "Play Set of Multi Media":"多个媒体卡播放设置",
+    "Display as Group":"以组显示", "Pre-Capture":"预拍摄", "ISO AUTO Min. SS":"ISO AUTO最低快门速度",
     "Ext. Flash Firing Set.":"外置闪光灯闪光设置", "Switch Silent Mode":"切换静音模式",
     "Focus Standard":"对焦标准", "Zebra Display Select":"切换斑马线显示", "Recog. Target Select":"识别目标选择",
     "Subject Recog in AF":"AF时的被摄体识别", "Recall Custom hold 1":"调出自定义保持 1",
@@ -515,6 +518,8 @@ window.mountSonyScreen = function (host, api) {
   }
   function state(item) {
     if (item.shootMode) return dial.viaMenu() ? "edit" : "read";
+    if (item.origin === "camera") return item.follows ? state(item.follows) : "read";
+    if (item.origin === "unknown") return "gap";
     if (item.origin) return "hint";
     if (item.reading !== undefined) return "read";
     if (item.control) {
@@ -922,7 +927,7 @@ window.mountSonyScreen = function (host, api) {
                 (node.reading !== undefined
                   ? "<strong>" + (node.assignment ? esc(assignment(node)) : tr(node.reading)) + "</strong>" +
                     (node.follows ? "<p>" + l("Follows ", "沿用") + esc(title(node.follows.name)) + "</p>" : "") +
-                    (node.origin ? "<p>" + esc(title(origins[node.origin])) +
+                    (node.origin && node.origin !== "camera" ? "<p>" + esc(title(origins[node.origin])) +
                     (node.recordId === undefined ? "" : " · 0x" + node.recordId.toString(16).toUpperCase().padStart(4,"0")) + "</p>" : "") +
                     (node.measured === undefined ? "" : "<p>" + l("Measured setting: ","机身实测对应的设置值为 ") + tr(node.measured) + "</p>")
                   : node.memoryPreview
@@ -1044,15 +1049,22 @@ window.mountSonyScreen = function (host, api) {
     render();
     focusAt("keypage", index);
   }
-  function highlightKey(e) {
+  function highlightAssignment(e) {
+    const cell = e.target.closest(".custom-fn-slot");
+    if (cell) {
+      const heading = cell.closest("section").querySelector(".custom-fn-current");
+      for (const label of host.querySelectorAll(".custom-fn-current"))
+        label.textContent = label === heading ? assignment(menuRows[Number(cell.dataset.index)]) : "";
+      return;
+    }
     const key = e.target.closest(".custom-key-row, .custom-key-spot");
     if (!key) return;
     for (const peer of host.querySelectorAll(".custom-key-row, .custom-key-spot")) {
       peer.classList.toggle("highlight", peer.dataset.index === key.dataset.index);
     }
   }
-  host.addEventListener("focusin", highlightKey);
-  host.addEventListener("pointerover", highlightKey);
+  host.addEventListener("focusin", highlightAssignment);
+  host.addEventListener("pointerover", highlightAssignment);
   host.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !host.contains(b)) return;
