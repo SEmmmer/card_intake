@@ -32,6 +32,9 @@ pub(super) fn aligned_id(id: u16) -> Option<u16> {
 // for some functions. Keep the record ID as part of the lookup.
 pub(super) fn published_shortcut(id: u16, value: u32) -> Option<&'static str> {
     Some(match (id, value) {
+        // In the published export MOVIE follows the shooting assignment
+        // while playback AF-ON retains Enlarge Image.
+        (0x0457, 0x036b) => "Follow Custom",
         (0x045a | 0x0ca0, 0x00bc) => "Shutter Type",
         (0x045a | 0x0ca0, 0x010c) => "Flash Mode",
         (0x045a | 0x0ca0, 0x010f) => "Wireless Flash",

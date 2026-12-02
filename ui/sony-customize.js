@@ -11,7 +11,7 @@ window.sonyCustomize = (() => {
   // The three ID columns correspond to still, movie and playback assignments.
   const rear = [
     ["AEL Button", "AEL按钮", 89, 23, 0x0431, 0x044B, 0x0456],
-    ["AF-ON Button", "AF-ON按钮", 75, 26, 0x0432, 0x044C, 0x0457],
+    ["AF-ON Button", "AF-ON按钮", 75, 26, 0x0432, 0x044C, 0x1334],
     ["Custom Button 1", "C1 自定义按钮", 60, 24, 0x0424, 0x043E, 0x044F],
     ["Custom Button 3", "C3 自定义按钮", 11, 25, 0x0426, 0x0440, 0x0451],
     ["Fn Button", "Fn按钮功能", 78, 51, null, null, 0x0459],
@@ -25,9 +25,9 @@ window.sonyCustomize = (() => {
     ["Down Button", "下按钮", 79, 83, 0x0430, 0x044A]
   ];
   const top = [
-    ["MOVIE Button", "MOVIE按钮", 81, 30, 0x0433, 0x044D, null],
+    ["MOVIE Button", "MOVIE按钮", 81, 30, 0x0433, 0x044D, 0x0457],
     ["Custom Button 2", "C2 自定义按钮", 62, 34, 0x0425, 0x043F, 0x0450],
-    ["Illumination Button", "照明按钮", 72, 50, null, null, null]
+    ["Illumination Button", "照明按钮", 72, 50, null, null, 0x1A3B]
   ];
   const lens = [["Focus Hold Button", "对焦保持按钮", 48, 49, 0x0434, 0x044E]];
   const wheels = [

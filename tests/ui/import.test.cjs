@@ -549,7 +549,10 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
     reading(0x0433,'Custom Key (Still): MOVIE Button','ISO'),
     reading(0x044D,'Custom Key (Movie): MOVIE Button','Follow Custom'),
     reading(0x0456,'Custom Key (Playback): AEL Button','Image Index','camera'),
-    reading(0x0457,'Custom Key (Playback): AF-ON Button','Enlarge Image','camera'),
+    reading(0x1334,'Custom Key (Playback): AF-ON Button','Enlarge Image','camera'),
+    reading(0x0457,'Custom Key (Playback): MOVIE Button','Enlarge Image','camera'),
+    reading(0x0450,'Custom Key (Playback): Custom Button 2','Follow Custom','camera'),
+    reading(0x1A3B,'Custom Key (Playback): Illumination Button','Follow Custom','camera'),
     reading(0x044F,'Custom Key (Playback): Custom Button 1','Rating','camera'),
     reading(0x0451,'Custom Key (Playback): Custom Button 3','Protect','camera'),
     reading(0x0459,'Custom Key (Playback): Fn Button','Function Menu','camera'),
@@ -614,12 +617,24 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   all('.custom-key-spot')[1].click();
   assert.equal($('.sony-notice strong').textContent,'放大');
   assert.doesNotMatch($('.sony-notice').textContent,/参考|0x/);
-  back();button('keypage','上侧').click();assert.match(button('entry','MOVIE').textContent,/待解读/);
+  back();button('keypage','上侧').click();
+  assert.deepEqual(all('.custom-key-row').map(row=>row.querySelector('strong').textContent),
+    ['放大','遵循自定义','遵循自定义']);
+  assert.deepEqual(all('.custom-key-spot').map(spot=>spot.getAttribute('aria-label')),
+    ['MOVIE按钮','C2 自定义按钮','照明按钮']);
+  all('.custom-key-spot')[2].click();assert.match($('.sony-notice').textContent,/遵循自定义.*照片或视频/);
+  back();
   back();button('group','转盘自定义').click();button('item','自定键/转盘设置 · 静止影像').click();
   assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
   button('entry','前转盘').click();assert.ok(button('entry','M 模式'));assert.ok(button('entry','其他模式'));
   back();assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
   assert.equal(search('0x0433').some(b=>b.textContent.includes('动态影像')),false);
+  for(const [id,page,key] of [['0x0457','上侧','MOVIE按钮'],['0x1334','后侧','AF-ON按钮'],
+    ['0x0450','上侧','C2 自定义按钮'],['0x1A3B','上侧','照明按钮']]){
+    const hits=search(id);
+    assert.equal(hits.length,1,id);
+    assert.ok(hits[0].textContent.includes(page) && hits[0].textContent.includes(key),id);
+  }
   for(const q of ['C5','Custom Button 5','0x0428','0x0442','0x0453']) assert.equal(search(q).length,0,q);
   $('#emu-gaps').click();
   assert.equal(search('AF-ON按钮').some(row=>row.textContent.includes('自定义键设置 · 播放')),false);

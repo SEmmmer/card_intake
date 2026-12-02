@@ -25,7 +25,7 @@ fn camera_label(id: u16, code: u32) -> Option<&'static str> {
         (0x13c3, 0x082b) => "Playback Filter Condition",
         (0x13c3, 0x09f7) | (0x0451, 0x0150) => "Protect",
         (0x13c3 | 0x044f, 0x0151) => "Rating",
-        (0x13c3 | 0x0457, 0x014d) => "Enlarge Image",
+        (0x13c3 | 0x0457 | 0x1334, 0x014d) => "Enlarge Image",
         (0x13c3 | 0x0456, 0x0162) => "Image Index",
         (0x13c3, 0x0371) => "FTP Trans. (This Img.)",
         (0x13c3, 0x015b) => "Photo Capture",
@@ -35,17 +35,23 @@ fn camera_label(id: u16, code: u32) -> Option<&'static str> {
         (0x13c3, 0x0163) => "Display as Group",
         (0x0459, 0x09c2) => "Function Menu",
         (0x0452, 0x0155) => "Delete",
+        (0x0450 | 0x1a3b, 0x036b) => "Follow Custom",
         _ => return None,
     })
 }
 
-fn reference_label(id: u16, index: Option<u16>, count: u16, code: u32) -> Option<&'static str> {
-    // The aligned α1 II rule describes its MOVIE key. Its value table is not
-    // evidence for a new assignment on the α7R VI AF-ON key.
-    if id == 0x0457 {
-        return None;
+fn shortcut_reference_id(id: u16) -> Option<u16> {
+    // Both keys enlarge on the owner's camera. In the published α7R VI
+    // export, MOVIE (0x0457) follows shooting while AF-ON (0x1334) enlarges.
+    // The latter's nine-record neighborhood also aligns with α1 II AF-ON.
+    if id == 0x1334 {
+        return Some(0x1244);
     }
-    let old = sony_reference::aligned_id(id)?;
+    sony_reference::aligned_id(id)
+}
+
+fn reference_label(id: u16, index: Option<u16>, count: u16, code: u32) -> Option<&'static str> {
+    let old = shortcut_reference_id(id)?;
     let rules = REFERENCE.rules.get(&(false, old, 4, count))?;
     let rule = rules.iter().find(|rule| rule.index == index)?;
     REFERENCE.tables[rule.table]
@@ -63,11 +69,16 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         (0x0466, 12) => "Movie",
         (0x13c3, 12) => "Playback",
         (0x0456, 1) => "AEL Button",
-        (0x0457, 1) => "AF-ON Button",
+        (0x1334, 1) => "AF-ON Button",
         (0x044f, 1) => "Custom Button 1",
         (0x0451, 1) => "Custom Button 3",
         (0x0459, 1) => "Fn Button",
         (0x0452, 1) => "Custom Button 4",
+        (0x0457, 1) => "MOVIE Button",
+        (0x0450, 1) => "Custom Button 2",
+        // The playback member of the new still/movie/playback key triplet.
+        // C2 and this record are the only scalar Follow Custom codes in the owner's export.
+        (0x1a3b, 1) => "Illumination Button",
         _ => return None,
     };
     let mut fields = Vec::with_capacity(usize::from(r.count));
@@ -100,7 +111,7 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         Status::Candidate
     };
     let reference_id = if field_statuses.contains(&Status::Reference) {
-        sony_reference::aligned_id(r.id).map(|id| format!("0x{id:04X}"))
+        shortcut_reference_id(r.id).map(|id| format!("0x{id:04X}"))
     } else {
         None
     };
@@ -206,14 +217,17 @@ mod tests {
     }
 
     #[test]
-    fn playback_rear_assignments_keep_key_specific_codes() {
+    fn playback_rear_and_top_assignments_keep_key_specific_codes() {
         for (id, code, key, action) in [
             (0x0456, 0x0162, "AEL Button", "Image Index"),
-            (0x0457, 0x014d, "AF-ON Button", "Enlarge Image"),
+            (0x1334, 0x014d, "AF-ON Button", "Enlarge Image"),
             (0x044f, 0x0151, "Custom Button 1", "Rating"),
             (0x0451, 0x0150, "Custom Button 3", "Protect"),
             (0x0459, 0x09c2, "Fn Button", "Function Menu"),
             (0x0452, 0x0155, "Custom Button 4", "Delete"),
+            (0x0457, 0x014d, "MOVIE Button", "Enlarge Image"),
+            (0x0450, 0x036b, "Custom Button 2", "Follow Custom"),
+            (0x1a3b, 0x036b, "Illumination Button", "Follow Custom"),
         ] {
             let m = decode(id, &[code]);
             assert_eq!(m.status, Status::Confirmed);
@@ -222,10 +236,33 @@ mod tests {
                 [(format!("Custom Key (Playback): {key}"), action.to_owned())]
             );
         }
-        let changed = decode(0x0457, &[0x036b]);
-        assert_eq!(changed.status, Status::Unknown);
-        assert_eq!(changed.fields[0].0, "Custom Key (Playback): AF-ON Button");
         assert_ne!(decode(0x0451, &[0x09f7]).status, Status::Confirmed);
+    }
+
+    #[test]
+    fn movie_and_af_on_decode_independently_when_their_assignments_differ() {
+        let movie = decode(0x0457, &[0x036b]);
+        assert_eq!(
+            movie.fields,
+            [(
+                "Custom Key (Playback): MOVIE Button".into(),
+                "Follow Custom".into()
+            )]
+        );
+        assert_eq!(movie.status, Status::ProfileInference);
+        let af_on = decode(0x1334, &[0x014d]);
+        assert_eq!(
+            af_on.fields,
+            [(
+                "Custom Key (Playback): AF-ON Button".into(),
+                "Enlarge Image".into()
+            )]
+        );
+        assert_eq!(af_on.status, Status::Confirmed);
+        let other = decode(0x1334, &[0x036b]);
+        assert_eq!(other.status, Status::Reference);
+        assert_eq!(other.reference_id.as_deref(), Some("0x1244"));
+        assert_eq!(decode(0x1a3b, &[0xdeadbeef]).status, Status::Unknown);
     }
 
     #[test]

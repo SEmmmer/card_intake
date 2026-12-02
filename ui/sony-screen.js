@@ -398,7 +398,7 @@ window.mountSonyScreen = function (host, api) {
   const catalogNames = new Map(catalog.flatMap(t => t.groups.flatMap(g => g.items.map(i => i.name))));
   function assignment(slot) {
     if (slot.follows?.reading !== undefined) return assignment(slot.follows);
-    if (slot.followShooting) return l("Follow still/movie assignment", "沿用拍摄时的分配");
+    if (slot.followShooting) return l("Follow Custom", "遵循自定义");
     if (slot.children) {
       const [first, second] = slot.children;
       if (first.reading !== undefined && first.reading === second.reading) return assignment(first);
@@ -927,6 +927,7 @@ window.mountSonyScreen = function (host, api) {
                 (node.reading !== undefined
                   ? "<strong>" + (node.assignment ? esc(assignment(node)) : tr(node.reading)) + "</strong>" +
                     (node.follows ? "<p>" + l("Follows ", "沿用") + esc(title(node.follows.name)) + "</p>" : "") +
+                    (node.followShooting ? "<p>" + l("Uses this button’s still or movie assignment during playback.", "播放时沿用此键在照片或视频拍摄中的分配。") + "</p>" : "") +
                     (node.origin && node.origin !== "camera" ? "<p>" + esc(title(origins[node.origin])) +
                     (node.recordId === undefined ? "" : " · 0x" + node.recordId.toString(16).toUpperCase().padStart(4,"0")) + "</p>" : "") +
                     (node.measured === undefined ? "" : "<p>" + l("Measured setting: ","机身实测对应的设置值为 ") + tr(node.measured) + "</p>")
