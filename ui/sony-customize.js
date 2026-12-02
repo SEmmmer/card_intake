@@ -27,7 +27,7 @@ window.sonyCustomize = (() => {
   const top = [
     ["MOVIE Button", "MOVIE按钮", 81, 30, 0x0433, 0x044D, 0x0457],
     ["Custom Button 2", "C2 自定义按钮", 62, 34, 0x0425, 0x043F, 0x0450],
-    ["Illumination Button", "照明按钮", 72, 50, null, null, 0x1A3B]
+    ["Illumination Button", "照明按钮", 72, 50, 0x1A39, 0x1A3A, 0x1A3B]
   ];
   const lens = [["Focus Hold Button", "对焦保持按钮", 48, 49, 0x0434, 0x044E]];
   const wheels = [

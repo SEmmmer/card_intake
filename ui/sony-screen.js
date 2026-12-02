@@ -381,6 +381,7 @@ window.mountSonyScreen = function (host, api) {
   };
   const shortcutNames = {
     "Not set":"未设定", "Follow Fnct Menu":"遵照照片功能菜单", "Follow Custom":"遵照自定义",
+    "Illumination On":"照明开",
     "SteadyShot":"防抖", "Face Memory":"人脸登记", "Image Quality Settings":"影像质量设置",
     "Anti-flicker Shoot.":"防闪烁拍摄", "Wireless Flash":"无线闪光", "Regist. Face Priority":"登记的人脸优先",
     "Rec. Media Settings":"摄像媒体设置", "Send":"发送", "Playback Filter Condition":"播放筛选条件",

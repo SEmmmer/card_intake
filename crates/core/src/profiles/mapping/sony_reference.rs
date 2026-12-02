@@ -35,6 +35,9 @@ pub(super) fn published_shortcut(id: u16, value: u32) -> Option<&'static str> {
         // In the published export MOVIE follows the shooting assignment
         // while playback AF-ON retains Enlarge Image.
         (0x0457, 0x036b) => "Follow Custom",
+        // Both α7R VI exports store the movie follow-still code here. The
+        // owner identified the effective action as Illumination On.
+        (0x1a3a, 0x035d) => "Follow Custom",
         (0x045a | 0x0ca0, 0x00bc) => "Shutter Type",
         (0x045a | 0x0ca0, 0x010c) => "Flash Mode",
         (0x045a | 0x0ca0, 0x010f) => "Wireless Flash",

@@ -35,6 +35,7 @@ fn camera_label(id: u16, code: u32) -> Option<&'static str> {
         (0x13c3, 0x0163) => "Display as Group",
         (0x0459, 0x09c2) => "Function Menu",
         (0x0452, 0x0155) => "Delete",
+        (0x1a39, 0x0e55) => "Illumination On",
         (0x0450 | 0x1a3b, 0x036b) => "Follow Custom",
         _ => return None,
     })
@@ -64,33 +65,33 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     if !scope.matches_body_global() || r.size != 4 || r.data.len() != usize::from(r.count) * 4 {
         return None;
     }
-    let group = match (r.id, r.count) {
-        (0x045a, 12) => "Still",
-        (0x0466, 12) => "Movie",
-        (0x13c3, 12) => "Playback",
-        (0x0456, 1) => "AEL Button",
-        (0x1334, 1) => "AF-ON Button",
-        (0x044f, 1) => "Custom Button 1",
-        (0x0451, 1) => "Custom Button 3",
-        (0x0459, 1) => "Fn Button",
-        (0x0452, 1) => "Custom Button 4",
-        (0x0457, 1) => "MOVIE Button",
-        (0x0450, 1) => "Custom Button 2",
-        // The playback member of the new still/movie/playback key triplet.
-        // C2 and this record are the only scalar Follow Custom codes in the owner's export.
-        (0x1a3b, 1) => "Illumination Button",
+    let (mode, button) = match (r.id, r.count) {
+        (0x045a, 12) => ("Still", None),
+        (0x0466, 12) => ("Movie", None),
+        (0x13c3, 12) => ("Playback", None),
+        (0x0456, 1) => ("Playback", Some("AEL Button")),
+        (0x1334, 1) => ("Playback", Some("AF-ON Button")),
+        (0x044f, 1) => ("Playback", Some("Custom Button 1")),
+        (0x0451, 1) => ("Playback", Some("Custom Button 3")),
+        (0x0459, 1) => ("Playback", Some("Fn Button")),
+        (0x0452, 1) => ("Playback", Some("Custom Button 4")),
+        (0x0457, 1) => ("Playback", Some("MOVIE Button")),
+        (0x0450, 1) => ("Playback", Some("Custom Button 2")),
+        (0x1a39, 1) => ("Still", Some("Illumination Button")),
+        (0x1a3a, 1) => ("Movie", Some("Illumination Button")),
+        (0x1a3b, 1) => ("Playback", Some("Illumination Button")),
         _ => return None,
     };
     let mut fields = Vec::with_capacity(usize::from(r.count));
     let mut field_statuses = Vec::with_capacity(usize::from(r.count));
     for (i, bytes) in r.data.chunks_exact(4).enumerate() {
         let code = u32::from_le_bytes(bytes.try_into().ok()?);
-        let index = (r.count > 1).then_some(i as u16);
-        let name = if index.is_some() {
-            let row = if i < 6 { "Upper" } else { "Lower" };
-            format!("Fn Menu ({group}): {row} {}", i % 6 + 1)
+        let index = button.is_none().then_some(i as u16);
+        let name = if let Some(button) = button {
+            format!("Custom Key ({mode}): {button}")
         } else {
-            format!("Custom Key (Playback): {group}")
+            let row = if i < 6 { "Upper" } else { "Lower" };
+            format!("Fn Menu ({mode}): {row} {}", i % 6 + 1)
         };
         let (status, label) = if let Some(label) = camera_label(r.id, code) {
             (Status::Confirmed, label.to_owned())
@@ -263,6 +264,47 @@ mod tests {
         assert_eq!(other.status, Status::Reference);
         assert_eq!(other.reference_id.as_deref(), Some("0x1244"));
         assert_eq!(decode(0x1a3b, &[0xdeadbeef]).status, Status::Unknown);
+    }
+
+    #[test]
+    fn illumination_key_keeps_the_direct_assignment_and_the_two_follow_codes_separate() {
+        for (id, code, mode, action, status) in [
+            (
+                0x1a39,
+                0x0e55,
+                "Still",
+                "Illumination On",
+                Status::Confirmed,
+            ),
+            (
+                0x1a3a,
+                0x035d,
+                "Movie",
+                "Follow Custom",
+                Status::ProfileInference,
+            ),
+            (
+                0x1a3b,
+                0x036b,
+                "Playback",
+                "Follow Custom",
+                Status::Confirmed,
+            ),
+        ] {
+            let m = decode(id, &[code]);
+            assert_eq!(
+                m.fields,
+                [(
+                    format!("Custom Key ({mode}): Illumination Button"),
+                    action.to_owned()
+                )]
+            );
+            assert_eq!(m.field_statuses, [status]);
+            assert_eq!(m.status, status);
+        }
+        for (id, unobserved) in [(0x1a39, 0x035d), (0x1a3a, 0x036b), (0x1a3b, 0x0e55)] {
+            assert_eq!(decode(id, &[unobserved]).status, Status::Unknown);
+        }
     }
 
     #[test]

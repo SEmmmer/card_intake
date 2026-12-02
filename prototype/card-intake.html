@@ -2287,7 +2287,7 @@ window.sonyCustomize = (() => {
   const top = [
     ["MOVIE Button", "MOVIE按钮", 81, 30, 0x0433, 0x044D, 0x0457],
     ["Custom Button 2", "C2 自定义按钮", 62, 34, 0x0425, 0x043F, 0x0450],
-    ["Illumination Button", "照明按钮", 72, 50, null, null, 0x1A3B]
+    ["Illumination Button", "照明按钮", 72, 50, 0x1A39, 0x1A3A, 0x1A3B]
   ];
   const lens = [["Focus Hold Button", "对焦保持按钮", 48, 49, 0x0434, 0x044E]];
   const wheels = [
@@ -2809,6 +2809,7 @@ window.mountSonyScreen = function (host, api) {
   };
   const shortcutNames = {
     "Not set":"未设定", "Follow Fnct Menu":"遵照照片功能菜单", "Follow Custom":"遵照自定义",
+    "Illumination On":"照明开",
     "SteadyShot":"防抖", "Face Memory":"人脸登记", "Image Quality Settings":"影像质量设置",
     "Anti-flicker Shoot.":"防闪烁拍摄", "Wireless Flash":"无线闪光", "Regist. Face Priority":"登记的人脸优先",
     "Rec. Media Settings":"摄像媒体设置", "Send":"发送", "Playback Filter Condition":"播放筛选条件",

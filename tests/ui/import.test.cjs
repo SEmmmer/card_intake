@@ -552,6 +552,8 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
     reading(0x1334,'Custom Key (Playback): AF-ON Button','Enlarge Image','camera'),
     reading(0x0457,'Custom Key (Playback): MOVIE Button','Enlarge Image','camera'),
     reading(0x0450,'Custom Key (Playback): Custom Button 2','Follow Custom','camera'),
+    reading(0x1A39,'Custom Key (Still): Illumination Button','Illumination On','camera'),
+    reading(0x1A3A,'Custom Key (Movie): Illumination Button','Follow Custom','same_model'),
     reading(0x1A3B,'Custom Key (Playback): Illumination Button','Follow Custom','camera'),
     reading(0x044F,'Custom Key (Playback): Custom Button 1','Rating','camera'),
     reading(0x0451,'Custom Key (Playback): Custom Button 3','Protect','camera'),
@@ -603,11 +605,17 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   all('.custom-key-spot')[0].click();assert.match($('.sony-detail').textContent,/0x0431/);back();
   assert.equal(a.window.document.activeElement,all('.custom-key-spot')[0]);
   button('keypage','上侧').click();assert.match(button('entry','MOVIE').textContent,/ISO/);
-  assert.match(button('entry','照明按钮').textContent,/待解读/);
+  assert.equal(button('entry','照明按钮').querySelector('strong').textContent,'照明开');
+  assert.doesNotMatch(button('entry','照明按钮').textContent,/沿用照片/);
   assert.equal(all('.custom-key-row').some(b=>b.textContent.includes('C5')),false);
   assert.doesNotMatch($('.sony-detail').textContent,/C5|未归位的参考记录/);
   back();button('item','自定键/转盘设置 · 动态影像').click();button('keypage','上侧').click();
-  assert.match(button('entry','MOVIE').textContent,/沿用照片.*ISO/);back();
+  assert.match(button('entry','MOVIE').textContent,/沿用照片.*ISO/);
+  assert.match(button('entry','照明按钮').textContent,/沿用照片.*照明开/);
+  button('entry','照明按钮').click();
+  assert.equal($('.sony-notice strong').textContent,'照明开');
+  assert.match($('.sony-notice').textContent,/沿用照片 · 照明按钮/);
+  back();back();
   button('item','自定义键设置 · 播放').click();
   assert.ok(button('entry','Fn按钮'));assert.equal(button('keypage','镜头'),undefined);
   assert.deepEqual(all('.custom-key-row').map(row=>row.querySelector('strong').textContent),
