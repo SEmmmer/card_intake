@@ -231,8 +231,11 @@ window.mountSonyScreen = function (host, api) {
     "Framing tracking speed": "取景跟踪速度",
     "Saved exposure": "已保存的曝光",
     "Saved exposure mode": "已保存的曝光模式",
-    "Movie resolution": "视频分辨率"
+    "Movie resolution": "视频分辨率",
+    "Shutter When Pwr OFF": "关机时快门"
   };
+  Object.assign(names, { Gamma:"伽玛", "Knee mode":"膝点模式", "Manual knee point":"手动膝点",
+    "Manual knee slope":"手动膝点斜率", "Color mode":"色彩模式", "Detail level":"细节等级" });
   for (const category of catalog)
     for (const group of category.groups)
       for (const item of group.items) {
@@ -271,7 +274,8 @@ window.mountSonyScreen = function (host, api) {
   function readSetting(name) {
     const mr = dial.memory();
     if (!mr || /^(Still|Movie) MR\d+ title$/.test(name)) return api.value(name);
-    return mr.fields.find(([field]) => field === name)?.[1];
+    const savedName = name === "White balance color temperature (stored)" ? "Stored color temperature" : name;
+    return mr.fields.find(([field]) => field === savedName)?.[1];
   }
   const unidentified = (val) => /^(Untested combination \(|USB value .*menu label unverified)/.test(val);
   const value = (val) => {
@@ -296,6 +300,11 @@ window.mountSonyScreen = function (host, api) {
   const controlName = (name) => {
     if (language !== "zh") return name;
     if (names[name]) return names[name];
+    const fnSlot = /^Fn Menu \((Still|Movie|Playback)\): (Upper|Lower) (\d+)/.exec(name);
+    if (fnSlot) return {Still:"照片",Movie:"视频",Playback:"播放"}[fnSlot[1]] + " Fn · " +
+      (fnSlot[2] === "Upper" ? "上排 " : "下排 ") + fnSlot[3];
+    const mySlot = /^My Menu (\d+): item (\d+)/.exec(name);
+    if (mySlot) return "我的菜单 " + mySlot[1] + " · 位置 " + mySlot[2];
     const subject =
       /^(Airplane|Animal|Animal\/bird|Bird|Car\/train|Human|Insect) (recognition parts|recognition priority|recognition sensitivity|tracking persistence|tracking shift range)$/.exec(
         name
@@ -360,10 +369,53 @@ window.mountSonyScreen = function (host, api) {
   function setting(name, label) {
     return { name: label || [name, controlName(name)], control: name };
   }
-  function children(item) {
-    if (item.memoryPreview) {
-      return (dial.memory()?.fields || []).map(([n, v]) => ({ name: [n, controlName(n)], reading: v }));
+  const origins = {
+    reference: ["α1 II reference · unverified", "α1 II 参考 · 待核实"],
+    same_model: ["Same-model profile comparison", "同型号配置比对"],
+    local: ["Local annotation", "本地标注"],
+    conflict: ["Conflicting local annotation", "有冲突的本地标注"],
+    memory: ["Matches global encoding · unverified", "与全局编码吻合 · 待核实"]
+  };
+  let indexed, byId = new Map(), byName = new Map();
+  function evidence(item) {
+    if (dial.memory() || (!item.records && !item.controls && !item.localNames)) return [];
+    const menu = api.menu();
+    if (indexed !== menu) {
+      indexed = menu; byId = new Map(); byName = new Map();
+      for (const r of menu?.readings || []) {
+        const local = r.origin === "local" || r.origin === "conflict";
+        const map = local ? byName : byId, key = local ? r.fields[0][0].toLowerCase() : r.id;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(r);
+      }
     }
+    const rows = (item.records || []).flatMap(id => byId.get(id) || []);
+    for (const name of [...(item.controls || []), ...(item.localNames || [])]) {
+      for (const r of byName.get(name.toLowerCase()) || []) {
+        const measured = api.control(name)?.value;
+        if (r.origin === "conflict" || measured !== r.fields[0][1]) rows.push({ ...r, measured });
+      }
+    }
+    return Object.keys(origins).flatMap(origin => {
+      const records = rows.filter(r => r.origin === origin);
+      return records.length ? [{ name: origins[origin], origin, recordsToShow: records }] : [];
+    });
+  }
+  function memoryRows(mr) {
+    if (!mr) return [];
+    const saved = mr.fields.map(([n,v]) => ({ name:[n,controlName(n)], reading:v }));
+    const matches = Object.entries(mr.matches || {});
+    if (matches.length) saved.push({ name: origins.memory, origin:"memory",
+      children: matches.map(([n,v]) => ({ name:[n,controlName(n)], reading:v, origin:"memory" })) });
+    return saved;
+  }
+  function children(item) {
+    if (item.memoryPreview) return memoryRows(dial.memory());
+    if (item.recordsToShow) return item.recordsToShow.flatMap(r => r.fields.map(([n,v]) => {
+      const crossBody = v.endsWith(" (α1 II reference)");
+      return { name:[n,controlName(n)], reading:crossBody ? v.slice(0,-" (α1 II reference)".length) : v, crossBody,
+        origin:crossBody ? "reference" : item.origin, recordId:r.id, measured:r.measured };
+    }));
     if (item.children) return item.children;
     if (item.control || item.note) return [];
     const out = [];
@@ -379,7 +431,7 @@ window.mountSonyScreen = function (host, api) {
           const label = slot.split(" ")[1] + (savedName ? " · " + savedName : "");
           out.push({
             name: [label, label],
-            children: mr.fields.map(([n, v]) => ({ name: [n, controlName(n)], reading: v })),
+            children: memoryRows(mr),
             note: ["No shooting values have been decoded for this memory.", "此记忆位尚无已解读的拍摄参数。"]
           });
         }
@@ -396,6 +448,13 @@ window.mountSonyScreen = function (host, api) {
         for (const c of api.controls()) if (c.name.startsWith(style + " · ")) out.push(setting(c.name));
       } else if (id === "@picture") {
         if (dial.memory()) continue;
+        const details = Object.entries(api.menu()?.picture_details || {});
+        if (details.length) {
+          for (const [slot, fields] of details.sort(([a],[b]) => Number(a.slice(2))-Number(b.slice(2)))) {
+            out.push({ name:[slot,slot], children:fields.map(([n,v]) => ({ name:[n,controlName(n)], reading:v })) });
+          }
+          continue;
+        }
         for (const [, v] of api.menu()?.picture_profiles || [])
           for (const line of v.split("\n")) {
             const [n, ...rest] = line.split(" · ");
@@ -403,34 +462,21 @@ window.mountSonyScreen = function (host, api) {
           }
       } else out.push(setting(id));
     }
-    return out;
+    return out.concat(evidence(item));
   }
   function state(item) {
     if (item.shootMode) return dial.viaMenu() ? "edit" : "read";
+    if (item.origin) return "hint";
     if (item.reading !== undefined) return "read";
     if (item.control) {
-      if (dial.memory()) return readSetting(item.control) === undefined ? "gap" : "read";
+      if (dial.memory()) return readSetting(item.control) !== undefined ? "read" :
+        Object.hasOwn(dial.memory().matches, item.control) ? "hint" : "gap";
       const c = api.control(item.control);
       return !c || unidentified(c.value) ? "gap" : c.choices.length || c.range || c.text_limit ? "edit" : "read";
     }
-    if (item.children) {
-      const states = item.children.map(state);
-      return states.includes("edit")
-        ? "edit"
-        : states.includes("read")
-          ? "read"
-          : states.includes("gap")
-            ? "gap"
-            : "camera";
-    }
-    if (item.controls?.length) {
-      const entries = children(item);
-      if (!entries.length) return "gap";
-      return entries.some((e) => state(e) === "edit")
-        ? "edit"
-        : entries.some((e) => state(e) === "read")
-          ? "read"
-          : "gap";
+    if (item.children || item.controls?.length || item.records || item.localNames) {
+      const states = children(item).map(state);
+      return ["edit","read","hint","gap"].find(s => states.includes(s)) || (item.camera ? "camera" : "gap");
     }
     return item.camera ? "camera" : "gap";
   }
@@ -441,10 +487,12 @@ window.mountSonyScreen = function (host, api) {
         : dial.code() === "flexible"
           ? dial.name("flexible")
           : dial.code();
-    if (item.reading !== undefined) return item.reading || "—";
-    if (item.control) return readSetting(item.control) || "—";
+    if (item.reading !== undefined) return (item.reading || "—") + (item.crossBody ? l(" · reference", " · 参考") : "");
+    if (item.origin) return "›";
+    if (item.control) return readSetting(item.control) || (state(item) === "hint" ? l("Reference", "参考") : "—");
     const first = item.controls?.find((k) => !k.startsWith("@") && readSetting(k) !== undefined);
     if (first) return readSetting(first) || "—";
+    if (state(item) === "hint") return l("Reference", "参考");
     if (item.children || item.controls?.some((k) => k.startsWith("@"))) return "›";
     return item.camera ? l("Camera only", "机身操作") : l("Unmapped", "待解读");
   }
@@ -495,11 +543,12 @@ window.mountSonyScreen = function (host, api) {
     const c = api.control(item.control);
     const old = readSetting(item.control);
     if (dial.memory()) {
+      const match = old === undefined ? dial.memory().matches[item.control] : undefined;
       return (
         '<div class="sony-notice"><strong>' +
-        tr(old || "—") +
+        tr(old ?? match ?? "—") +
         "</strong><p>" +
-        (old === undefined
+        (match !== undefined ? title(origins.memory) : old === undefined
           ? l("No decoded value for this memory.", "此记忆位的这项设置尚未解读。")
           : l("Read-only in memory preview.", "在记忆位预览中仅供查看。")) +
         "</p></div>"
@@ -700,24 +749,18 @@ window.mountSonyScreen = function (host, api) {
     for (const id of order.filter((k) => k !== "home")) {
       for (const [gi, g] of groups(id).entries()) {
         const visit = (item, path) => {
-          const nested =
-            item.children ||
-            (gaps && item.controls?.length
-              ? children(item).filter((s) => !s.control || state(s) === "gap")
-              : null);
-          if (nested?.length) {
-            for (const sub of nested) visit(sub, [...path, title(item.name)]);
+          const eligible = !gaps || ["gap","hint"].includes(state(item));
+          const terms = [...item.name, ...g.name, ...(item.controls || []), display(item)];
+          if (item.recordId !== undefined) terms.push("0x" + item.recordId.toString(16).padStart(4,"0"));
+          const match = query && terms.some(t => String(t).toLowerCase().includes(query));
+          if (eligible && (match || (!query && item.recordsToShow))) {
+            searchRows.push({ item, id, gi, path: path.join(" / ") });
             return;
           }
-          if (gaps && state(item) !== "gap") return;
-          if (
-            query &&
-            ![...item.name, ...g.name, ...(item.controls || []), display(item)].some((v) =>
-              String(v).toLowerCase().includes(query)
-            )
-          )
-            return;
-          searchRows.push({ item, id, gi, path: path.join(" / ") });
+          const nested = children(item);
+          if (nested.length) {
+            for (const sub of nested) visit(sub, [...path, title(item.name)]);
+          } else if (!query && eligible) searchRows.push({ item, id, gi, path: path.join(" / ") });
         };
         for (const item of g.items) visit(item, [title(tabs[id].name), title(g.name)]);
       }
@@ -810,7 +853,9 @@ window.mountSonyScreen = function (host, api) {
               ? '<div class="sony-list" data-scroll="entry">' + list(kids, "entry") + "</div>"
               : '<div class="sony-notice">' +
                 (node.reading !== undefined
-                  ? "<strong>" + tr(node.reading) + "</strong>"
+                  ? "<strong>" + tr(node.reading) + "</strong>" + (node.origin ? "<p>" + esc(title(origins[node.origin])) +
+                    (node.recordId === undefined ? "" : " · 0x" + node.recordId.toString(16).toUpperCase().padStart(4,"0")) + "</p>" : "") +
+                    (node.measured === undefined ? "" : "<p>" + l("Measured setting: ","机身实测对应的设置值为 ") + tr(node.measured) + "</p>")
                   : node.memoryPreview
                     ? l("No shooting values have been decoded for this memory.", "此记忆位尚无已解读的拍摄参数。")
                     : node.note

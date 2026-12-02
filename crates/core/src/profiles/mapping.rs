@@ -501,6 +501,8 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     })
 }
 
+pub(super) const FLASH_LABEL_CONFLICT: &str = "Local mapping conflicts with the α7R VI flash compensation test. Record 0x0359 stayed at 01 while 0x036E tracked −3, 0 and +3 EV.";
+
 pub(super) fn meaning(
     scope: Scope<'_>,
     record: Record<'_>,
@@ -509,6 +511,18 @@ pub(super) fn meaning(
 ) -> Meaning {
     if let Some(entry) = owner {
         let mapped = entry.values.get(&value_key(record.data));
+        if scope.matches_body_global()
+            && (record.id, record.size, record.count) == (0x0359, 1, 1)
+            && entry.name.eq_ignore_ascii_case("Flash compensation")
+            && let Some(value) = mapped
+        {
+            return Meaning {
+                status: Status::Candidate,
+                fields: vec![(entry.name.clone(), value.clone())],
+                source: FLASH_LABEL_CONFLICT.into(),
+                reference_id: None,
+            };
+        }
         // Keep verified decoders for other values of the same record.
         if mapped.is_none()
             && let Some(known) = built_in(scope, record)
@@ -629,6 +643,60 @@ pub(super) fn confirm(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_old_flash_annotation_cannot_override_the_measured_control() {
+        let scope = Scope {
+            model: &BODY.model,
+            file_version: &BODY.file_version,
+            layout: &BODY.layout,
+            section: 0,
+        };
+        let row = Record {
+            id: 0x0359,
+            size: 1,
+            count: 1,
+            data: &[1],
+            offset: 0,
+        };
+        let mut owner = Entry {
+            name: "Flash Compensation".into(),
+            values: BTreeMap::from([("01".into(), "-2.7 EV".into())]),
+        };
+        assert_eq!(
+            meaning(scope, row, Some(&owner), None).status,
+            Status::Candidate
+        );
+        let measured = meaning(
+            scope,
+            Record {
+                id: 0x036e,
+                data: &[12],
+                ..row
+            },
+            None,
+            None,
+        );
+        assert_eq!(measured.fields[0].1, "0 EV");
+        assert_eq!(
+            meaning(
+                Scope {
+                    section: 1,
+                    ..scope
+                },
+                row,
+                Some(&owner),
+                None
+            )
+            .status,
+            Status::Confirmed
+        );
+        owner.name = "Another setting".into();
+        assert_eq!(
+            meaning(scope, row, Some(&owner), None).status,
+            Status::Confirmed
+        );
+    }
 
     #[test]
     fn movie_format_and_active_frame_rate_decode_independently_of_the_stored_rate() {

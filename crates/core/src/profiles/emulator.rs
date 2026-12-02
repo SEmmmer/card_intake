@@ -53,6 +53,14 @@ pub struct Revision {
 pub struct Memory {
     pub name: String,
     pub fields: Vec<(String, String)>,
+    pub matches: BTreeMap<String, String>,
+}
+
+#[derive(Serialize)]
+pub struct Reading {
+    pub id: u16,
+    pub origin: &'static str,
+    pub fields: Vec<(String, String)>,
 }
 
 #[derive(Serialize)]
@@ -61,6 +69,9 @@ pub struct Menu {
     pub versions: Vec<Revision>,
     pub memories: Vec<Memory>,
     pub picture_profiles: Vec<(String, String)>,
+    pub picture_details: BTreeMap<String, Vec<(String, String)>>,
+    pub readings: Vec<Reading>,
+    pub mapping_notice: Option<String>,
     pub path: PathBuf,
 }
 
@@ -160,28 +171,66 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
         .skip(1)
         .filter_map(|(i, rows)| {
             let name = mapping::sony_memory::section_name(global, &doc.sections[0], i)?;
-            let fields = mapping::sony_memory::highlights(
-                library::scope(&profile, &doc, i),
-                &doc.sections[0],
-                rows,
-            )
-            .into_iter()
-            .flat_map(|m| m.fields)
-            .collect();
+            let scope = library::scope(&profile, &doc, i);
+            let fields: Vec<_> = mapping::sony_memory::highlights(scope, &doc.sections[0], rows)
+                .into_iter()
+                .flat_map(|m| m.fields)
+                .collect();
+            let matches = if fields.is_empty() {
+                BTreeMap::new()
+            } else {
+                mapping::memory_matches(scope, &doc.sections)
+                    .into_values()
+                    .flat_map(|m| m.fields)
+                    .filter(|(name, _)| !fields.iter().any(|(known, _)| known == name))
+                    .collect()
+            };
             Some(Memory {
                 name: name.split(" (section ").next().unwrap_or(&name).to_owned(),
                 fields,
+                matches,
             })
         })
         .collect();
     let picture_profiles = mapping::sony_picture::presets(global, &doc.sections[0])
         .map(|m| m.fields)
         .unwrap_or_default();
+    let (local, mapping_notice) = match mapping::LocalMap::load(root) {
+        Ok(map) => (Some(map), None),
+        Err(error) => (None, Some(error)),
+    };
+    let mut occurrences = BTreeMap::<u16, usize>::new();
+    let mut readings = Vec::new();
+    for &record in &doc.sections[0] {
+        let occurrence = occurrences.entry(record.id).or_default();
+        let owner = local
+            .as_ref()
+            .and_then(|map| map.entries.get(&global.key(record, *occurrence)));
+        *occurrence += 1;
+        let meaning = mapping::meaning(global, record, owner, None);
+        let origin = match meaning.status {
+            mapping::Status::Confirmed if meaning.source == "Local mapping" => "local",
+            mapping::Status::Candidate if meaning.source == mapping::FLASH_LABEL_CONFLICT => {
+                "conflict"
+            }
+            mapping::Status::Reference => "reference",
+            mapping::Status::ProfileInference if meaning.reference_id.is_some() => "same_model",
+            _ => continue,
+        };
+        readings.push(Reading {
+            id: record.id,
+            origin,
+            fields: meaning.fields,
+        });
+    }
     Ok(Menu {
         controls,
         versions: saved_copies(root)?,
         memories,
         picture_profiles,
+        picture_details: mapping::sony_picture::details(global, &doc.sections[0]),
+        readings,
+        mapping_notice,
         path,
     })
 }

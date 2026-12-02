@@ -34,7 +34,7 @@ window.mountSonyModeDial = function (api) {
     const key = kind + " " + slot;
     const record = kind && api.menu()?.memories?.find((m) => m.name === key || m.name.startsWith(key + " · "));
     const title = kind ? (api.value(key + " title") ?? record?.name.slice(key.length + 3)) : "";
-    return { slot, title: title || "", fields: record?.fields || [] };
+    return { slot, title: title || "", fields: record?.fields || [], matches: record?.matches || {} };
   }
   function name(value) {
     const mr = memory(value);

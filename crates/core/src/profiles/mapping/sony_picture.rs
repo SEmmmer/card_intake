@@ -1,6 +1,7 @@
 //! Eight factory-numbered picture profiles exposed their current parameters in
 //! ordinary A. Six parameters had distinguishing values across those presets.
 use super::{Meaning, Record, Scope, Status, records};
+use std::collections::BTreeMap;
 
 const SLOTS: [usize; 8] = [1, 2, 3, 4, 5, 6, 10, 11];
 // Every tested parameter appears in three equally shaped tables. Their values
@@ -82,31 +83,53 @@ pub(super) fn record(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     ))
 }
 
+fn common(rows: &[Record<'_>], base: u16, width: u16, slot: usize) -> Option<&'static str> {
+    let mut result = None;
+    for offset in BANKS {
+        let mut matches = rows
+            .iter()
+            .filter(|r| (r.id, r.size, r.count) == (base + offset, width, 11));
+        let n = word(*matches.next()?, slot)?;
+        if matches.next().is_some() || result.is_some_and(|v| v != n) {
+            return None;
+        }
+        result = Some(n);
+    }
+    label(base, result?)
+}
+
+pub(in crate::profiles) fn details(
+    scope: Scope<'_>,
+    rows: &[Record<'_>],
+) -> BTreeMap<String, Vec<(String, String)>> {
+    let mut out = BTreeMap::new();
+    if scope.matches_body_global() {
+        for slot in SLOTS {
+            let fields: Vec<_> = FIELDS
+                .iter()
+                .filter_map(|&(base, width, name)| {
+                    Some((name.to_owned(), common(rows, base, width, slot)?.to_owned()))
+                })
+                .collect();
+            if !fields.is_empty() {
+                out.insert(format!("PP{slot}"), fields);
+            }
+        }
+    }
+    out
+}
+
 pub(in crate::profiles) fn presets(scope: Scope<'_>, rows: &[Record<'_>]) -> Option<Meaning> {
     if !scope.matches_body_global() {
         return None;
     }
-    let common = |base: u16, slot: usize| {
-        let mut result = None;
-        for offset in BANKS {
-            let mut matches = rows
-                .iter()
-                .filter(|r| (r.id, r.size, r.count) == (base + offset, 1, 11));
-            let n = word(*matches.next()?, slot)?;
-            if matches.next().is_some() || result.is_some_and(|v| v != n) {
-                return None;
-            }
-            result = Some(n);
-        }
-        label(base, result?)
-    };
     let presets: Vec<_> = SLOTS
         .into_iter()
         .filter_map(|slot| {
             Some(format!(
                 "PP{slot} · {} / {}",
-                common(0x0540, slot)?,
-                common(0x0750, slot)?
+                common(rows, 0x0540, 1, slot)?,
+                common(rows, 0x0750, 1, slot)?
             ))
         })
         .collect();
@@ -155,6 +178,31 @@ mod tests {
         disagree[9] = 0;
         rows[1] = r(0x556, &disagree);
         assert!(!presets(scope, &rows).unwrap().fields[0].1.contains("PP10"));
+        assert_eq!(
+            details(scope, &rows)["PP10"],
+            vec![("Color mode".into(), "BT.2020".into())]
+        );
+        let knee: Vec<_> = (0..11).flat_map(|_| 9500i32.to_le_bytes()).collect();
+        rows.extend(BANKS.map(|offset| Record {
+            id: 0x06cc + offset,
+            size: 4,
+            count: 11,
+            data: &knee,
+            offset: 0,
+        }));
+        assert!(
+            details(scope, &rows)["PP10"].contains(&("Manual knee point".into(), "95%".into()))
+        );
+        assert!(
+            details(
+                Scope {
+                    section: 1,
+                    ..scope
+                },
+                &rows
+            )
+            .is_empty()
+        );
         assert!(
             record(
                 Scope {

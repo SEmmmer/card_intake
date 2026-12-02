@@ -262,7 +262,7 @@ window.mountProfileEmulator = function (api) {
     $("emu-state").textContent =
       modelError ||
       draft?.error ||
-      (loading ? "Opening camera profile…" : draft?.pending ? "Checking changes…" : notice);
+      (loading ? "Opening camera profile…" : draft?.pending ? "Checking changes…" : notice || menu?.mapping_notice || "");
     $("emu-save-box").hidden = !!saved && !requested;
     $("emu-save").disabled =
       !menu || saving || loading || !requested || !!draft?.error || !!draft?.pending || !draft?.changes.length;

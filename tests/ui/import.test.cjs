@@ -507,6 +507,33 @@ test('the emulator catalog and saved edits can be opened without a current camer
   assert.equal(a.$('#emu-save-box').hidden,true);
 });
 
+test('the menu keeps references and conflicting annotations read-only and scoped to the selected memory', async t => {
+  const base={id:'saved',key:'body',digest:'sample',label:'Test',changes:[]};
+  const controls=[{name:'Flash compensation',value:'0 EV',choices:['0 EV','+3 EV']}];
+  const readings=[
+    {id:0x0359,origin:'conflict',fields:[['Flash Compensation','-2.7 EV']]},
+    {id:0x045a,origin:'same_model',fields:[['Fn Menu (Still): Upper 1','Creative Look'],['Fn Menu (Still): Upper 2','Metering Mode (α1 II reference)']]},
+    {id:0x0416,origin:'reference',fields:[['Bluetooth Function','On']]}
+  ];
+  const memories=[{name:'Still MR1',fields:[['Saved exposure','F4']],matches:{'Drive mode':'Single'}}];
+  const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
+    open_profile_emulator:async()=>({versions:[base],controls,readings,memories,picture_details:{PP1:[['Manual knee point','95%']]}})}});
+  const result=q=>{a.type('#emu-search',q);return a.$('#emu-screen [data-area="result"]');};
+  const detail=()=>a.$('.sony-detail').textContent;
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  result('0x0359').click();
+  assert.match(detail(),/-2.7 EV.*有冲突.*0x0359.*0 EV/);
+  assert.equal(a.$('[data-area="choice"]'),null);
+  result('0x0416').click();assert.match(detail(),/α1 II 参考.*0x0416/);
+  result('照片 Fn · 上排 2').click();assert.match(detail(),/Metering Mode.*α1 II 参考.*0x045A/);
+  result('手动膝点').click();assert.match(detail(),/95%/);
+  a.$('[data-detent="1"]').click();
+  assert.equal(result('0x0416'),null);
+  result('与全局编码吻合').click();assert.match(detail(),/拍摄模式/);
+  assert.equal(a.$('#emu-count').textContent,'0');
+  assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_current_profile','write_edited_profile'].includes(c.command)));
+});
+
 test('Creative Look edits reach the selected look and registered shooting memories stay in their own mode', async t => {
   const choices=['ST (Standard)','PT (Portrait)'];
   const set=(name,value)=>({name,value,choices:[],range:{min:-9,max:9,unit:''}});
