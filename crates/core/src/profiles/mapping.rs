@@ -430,6 +430,10 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
     };
     let key = |memory| (memory, id, r.size, r.count);
     let memory_specific = memory && REFERENCE.rules.contains_key(&key(true));
+    // These α1 II global assignments refer to a physical C5 button absent on the α7R VI.
+    if scope.model == BODY.model && !memory_specific && matches!(id, 0x0413 | 0x042d | 0x043e) {
+        return None;
+    }
     let rules = REFERENCE.rules.get(&key(memory_specific))?;
     let mut fields = Vec::new();
     let mut seen_value = true;

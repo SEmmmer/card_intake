@@ -138,6 +138,40 @@ mod tests {
     }
 
     #[test]
+    fn the_7rm6_does_not_inherit_the_a1ii_fifth_button() {
+        let a1 = Scope {
+            model: "ILCE-1M2",
+            file_version: "4.00",
+            layout: crate::profiles::records::A1II,
+            section: 0,
+        };
+        for (a7_id, a1_id) in [(0x0428, 0x0413), (0x0442, 0x042d), (0x0453, 0x043e)] {
+            let row = Record {
+                id: a7_id,
+                size: 4,
+                count: 1,
+                data: &[0x5c, 0x03, 0, 0],
+                offset: 0,
+            };
+            assert!(reference(scope(0), row).is_none());
+            let source = Record { id: a1_id, ..row };
+            let original = reference(a1, source).unwrap();
+            assert_eq!(original.status, Status::Documented);
+            assert!(original.fields[0].0.ends_with("Custom Button 5"));
+            assert!(
+                reference(
+                    Scope {
+                        layout: "other",
+                        ..scope(0)
+                    },
+                    source
+                )
+                .is_none()
+            );
+        }
+    }
+
+    #[test]
     fn shortcut_arrays_keep_verified_new_codes_cross_body_leads_and_unknowns_distinct() {
         let codes: [u32; 7] = [0xbc, 0x129, 0x6f, 0x11c, 0x10f, 0xe7, 0xabcdef];
         let bytes: Vec<_> = codes.iter().flat_map(|v| v.to_le_bytes()).collect();

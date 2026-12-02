@@ -552,7 +552,7 @@ window.mountSonyScreen = function (host, api) {
     return !item.control && kids.length === 1 && kids[0].control ? { ...kids[0], name: item.name } : item;
   }
   function openItem(item, returnArea, returnIndex) {
-    const entry = item.customParent && item.id !== "unplaced"
+    const entry = item.customParent
       ? { name:item.parentName, custom:item.customParent, selectedSection:item.id, initialBank:item.bank }
       : actionable(item);
     stack.push({ ...entry, returnArea, returnIndex });
@@ -901,7 +901,7 @@ window.mountSonyScreen = function (host, api) {
       let customHtml;
       if (node.custom) {
         if (kids.length) {
-          const panel = window.sonyCustomize.render(node, kids, { esc, title, l, assignment, row });
+          const panel = window.sonyCustomize.render(node, kids, { esc, title, l, assignment });
           customHtml = panel.html;
           pageNumber = panel.pageNumber || "";
           menuRows = panel.entries;
@@ -1039,7 +1039,7 @@ window.mountSonyScreen = function (host, api) {
   function selectKeyPage(index) {
     const node = stack.at(-1);
     const page = children(node)[index];
-    if (!page || page.id === "unplaced") return;
+    if (!page) return;
     node.selectedSection = page.id;
     render();
     focusAt("keypage", index);
@@ -1053,11 +1053,6 @@ window.mountSonyScreen = function (host, api) {
   }
   host.addEventListener("focusin", highlightKey);
   host.addEventListener("pointerover", highlightKey);
-  host.addEventListener("toggle", e => {
-    if (e.target.matches(".custom-unplaced") && host.contains(e.target) && stack.at(-1)?.custom) {
-      stack.at(-1).unplacedOpen = e.target.open;
-    }
-  }, true);
   host.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !host.contains(b)) return;

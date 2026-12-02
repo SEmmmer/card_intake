@@ -111,15 +111,11 @@ window.sonyCustomize = (() => {
     if (!play) {
       groups.push(keySection("lens", ["Lens","镜头"], lens, column, readings), dialSection(kind, readings));
     }
-    // The α1 II template has a C5. The α7R VI documents C1–C4 and a separate light button.
-    const c5 = readings.get([0x0428, 0x0442, 0x0453][column])?.[0];
-    if (c5) groups.push({ id:"unplaced", name:["Unplaced reference","未归位的参考记录"],
-      children:[{ name:["C5 on reference body","参考机型的 C5"], ...observation(c5, c5.fields[0]) }] });
     return groups;
   }
 
   function render(node, pages, api) {
-    const { esc, title, l, assignment, row } = api;
+    const { esc, title, l, assignment } = api;
     const entries = [];
     const buttons = (slots, format) => slots.map((slot, i) => {
       const index = entries.push(slot) - 1;
@@ -139,10 +135,9 @@ window.sonyCustomize = (() => {
             '</small><strong>' + esc(value) + '</strong></button>';
         }) + '</div></section>').join("") + '</div>';
     } else {
-      const parts = pages.filter(p => p.id !== "unplaced");
-      const page = parts.find(p => p.id === (node.selectedSection || node.startSection)) || parts[0];
-      pageNumber = (parts.indexOf(page) + 1) + " / " + parts.length;
-      const pageButtons = parts.map((p, i) => '<button type="button" data-area="keypage" data-index="' + i +
+      const page = pages.find(p => p.id === (node.selectedSection || node.startSection)) || pages[0];
+      pageNumber = (pages.indexOf(page) + 1) + " / " + pages.length;
+      const pageButtons = pages.map((p, i) => '<button type="button" data-area="keypage" data-index="' + i +
         '" aria-pressed="' + (p === page) + '">' + esc(title(p.name)) + '</button>').join("");
       const list = buttons(page.children, (slot, i, index) => {
         const keyName = title(slot.name);
@@ -160,11 +155,7 @@ window.sonyCustomize = (() => {
         '">' + pageButtons + '</nav><div class="custom-key-panel"><div class="custom-key-list" aria-label="' +
         esc(title(page.name)) + '">' + list + '</div><div class="custom-key-drawing ' + view + '" role="group" aria-label="' +
         esc(title(page.name) + l(" controls","键位示意")) + '"><i class="key-outline"></i><i class="key-screen"></i>' +
-        '<i class="key-wheel"></i>' + spots + '</div></div>';
-      const extra = pages.find(p => p.id === "unplaced");
-      if (extra) html += '<details class="custom-unplaced"' + (node.unplacedOpen ? " open" : "") + '><summary>' +
-        esc(title(extra.name)) + '</summary>' + buttons(extra.children, (slot, i, index) => row(slot, index, "entry")) + '</details>';
-      html += '</div>';
+        '<i class="key-wheel"></i>' + spots + '</div></div></div>';
     }
     return { html, entries, pageNumber };
   }

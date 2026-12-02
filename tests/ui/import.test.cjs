@@ -549,7 +549,9 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
     reading(0x0459,'Custom Key (Playback): Fn Button','Function Menu'),
     reading(0x0431,'Custom Key (Still): AEL Button','Recall Custom hold 1'),
     reading(0x041C,'Front dial (M mode)','Aperture'),reading(0x041D,'Front dial (other modes)','ISO'),
-    reading(0x0428,'Custom Key (Still): Custom Button 5','Not set')
+    reading(0x0428,'Custom Key (Still): Custom Button 5','Not set'),
+    reading(0x0442,'Custom Key (Movie): Custom Button 5','Not set'),
+    reading(0x0453,'Custom Key (Playback): Custom Button 5','Not set')
   ];
   const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
     open_profile_emulator:async()=>({versions:[base],controls:[],readings,memories:[]})}});
@@ -586,7 +588,7 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   button('keypage','上侧').click();assert.match(button('entry','MOVIE').textContent,/ISO/);
   assert.match(button('entry','照明按钮').textContent,/待解读/);
   assert.equal(all('.custom-key-row').some(b=>b.textContent.includes('C5')),false);
-  assert.match(all('.custom-unplaced')[0].textContent,/参考机型的 C5/);
+  assert.doesNotMatch($('.sony-detail').textContent,/C5|未归位的参考记录/);
   back();button('item','自定键/转盘设置 · 动态影像').click();button('keypage','上侧').click();
   assert.match(button('entry','MOVIE').textContent,/沿用照片.*ISO/);back();
   button('item','自定义键设置 · 播放').click();
@@ -596,7 +598,7 @@ test('custom assignments keep their body positions, Fn cell addresses and shooti
   button('entry','前转盘').click();assert.ok(button('entry','M 模式'));assert.ok(button('entry','其他模式'));
   back();assert.equal(button('keypage','转盘/拨轮').getAttribute('aria-pressed'),'true');
   assert.equal(search('0x0433').some(b=>b.textContent.includes('动态影像')),false);
-  assert.ok(search('0x0428').length);
+  for(const q of ['C5','Custom Button 5','0x0428','0x0442','0x0453']) assert.equal(search(q).length,0,q);
   $('[data-detent="1"]').click();assert.equal(search('0x0433').length,0);
   assert.equal($('#emu-count').textContent,'0');
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_edited_profile'].includes(c.command)));
