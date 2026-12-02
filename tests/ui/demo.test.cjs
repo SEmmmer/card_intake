@@ -70,6 +70,24 @@ test('the demo imports a card, opens Lightroom and finishes a catalog', async t 
   assert.deepEqual(errors, []);
 });
 
+test('the demo saves the SD profile to the computer, opens its details and skips identical bytes', async t => {
+  const { window, $, until, errors } = await demo(t);
+  $('#tab-profiles').click();
+  const source = $('#profile-source');
+  await until(() => source.options.length === 3, 'both card readers');
+  source.selectedIndex = 2;
+  source.dispatchEvent(new window.Event('change'));
+  $('#profile-save').click();
+  await until(() => $('#profile-save-status').textContent.includes('已保存 1 个配置文件'), 'the new local profile');
+  assert.match($('#profile-files').value, /CAMSET03\.DAT$/);
+  assert.match($('#profile-overview').textContent, /Demo\/profile\/current\/model-demo\/SONY\/CAMSET\/CAMSET03\.DAT/);
+  assert.equal($('#profile-target').value, '');
+  $('#profile-save').click();
+  await until(() => $('#profile-save-status').textContent.includes('1 个配置与本地相同'), 'the identical profile');
+  assert.equal($('#profile-files').options.length, 2);
+  assert.deepEqual(errors, []);
+});
+
 test('the demo shows a new SD card and a new camera, and registers and removes them', async t => {
   const { window, $, until, errors } = await demo(t);
   await until(() => $('#start'), 'the inserted card');

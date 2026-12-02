@@ -399,6 +399,12 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .prof-picker label, .prof-controls label, .prof-edit label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .prof-picker select, .prof-controls select, .prof-controls input, .prof-edit input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; max-width: 100%; }
 .prof-picker select { max-width: 100%; }
+.profile-head, .profile-actions { flex-wrap: wrap; align-items: center; }
+.profile-actions { display: flex; gap: 8px; max-width: 100%; }
+.profile-actions .prof-picker { align-items: center; gap: 6px; max-width: 100%; }
+#profile-source { max-width: min(100%, 20rem); }
+#profile-save-status { margin: 0 0 12px; font-size: 13px; overflow-wrap: anywhere; }
+#profile-save-status:empty { display: none; }
 .prof-write { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .prof-write p { width: 100%; margin: 0; overflow-wrap: anywhere; }
 .prof-write [role=status] { font-size: 13px; }
@@ -641,7 +647,15 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   </section>
 
   <section id="page-profiles" class="app-page" role="tabpanel" aria-labelledby="tab-profiles" hidden>
-    <div class="sec-head"><h2 class="sec-title">Camera profiles</h2><button type="button" class="btn-quiet" id="profile-refresh">Refresh</button></div>
+    <div class="sec-head profile-head">
+      <h2 class="sec-title">Camera profiles</h2>
+      <div class="profile-actions">
+        <div class="prof-picker" id="profile-source-picker" hidden><label for="profile-source">来源卡</label><select id="profile-source"></select></div>
+        <button type="button" class="btn-small" id="profile-save" aria-describedby="profile-save-status" disabled>将sd卡中的配置文件保存到电脑</button>
+        <button type="button" class="btn-quiet" id="profile-refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="muted" id="profile-save-status" role="status"></p>
     <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
       <div class="profile-tabs" role="tablist" aria-label="Camera profile views">
         <button type="button" role="tab" id="profile-details-tab" aria-controls="profile-details-panel" aria-selected="true">Profile details</button>
@@ -3221,8 +3235,14 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   /* ---------- Start ---------- */
   var pages = window.mountIntakePages({ invoke: invoke, esc: esc, fmt: fmt, baseName: baseName,
     busy: function () { return !!(state.copyJob || state.delivering || state.eject || (state.run && state.run.active)); },
-    profileWriting: function (writing) {
-      state.copyJob = writing ? { title: "Writing camera profile" } : null;
+    cameraOnCard: function (card) {
+      var report = state.report;
+      if (state.current !== card.root || report?.volume.id !== card.id ||
+        (report.drive?.card_serial || null) !== (card.serial || null)) return null;
+      return report.camera;
+    },
+    profileWriting: function (writing, title) {
+      state.copyJob = writing ? { title: title || "Writing camera profile" } : null;
       updateSummary(); renderHistory(); renderEject(); renderBackupDrives();
     },
     imports: function () { return state.ledger.imports || []; }, importedPath: importedPath });

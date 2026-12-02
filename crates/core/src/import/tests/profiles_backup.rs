@@ -8,6 +8,92 @@ fn read(path: &Path) -> Vec<u8> {
 }
 
 #[test]
+fn manual_save_uses_the_current_slots_and_records_the_exact_card_paths() {
+    let f = Fixture::new();
+    let root = &f.request.root;
+    let cache = f.request.profile_cache.as_ref().unwrap();
+    let cancel = AtomicBool::new(false);
+    let save = || {
+        profiles::save_from_card(
+            root,
+            cache,
+            Some("ILCE-7RM6"),
+            Some("1234"),
+            &cancel,
+            || Ok(()),
+        )
+        .unwrap()
+    };
+    assert!(save().keys.is_empty());
+    assert!(!cache.exists());
+
+    let original = format!("PRIVATE/{SETTINGS}");
+    f.add(&original, b"first");
+    f.add("PRIVATE/SONY/SETTING/7RM6/CAMPRO01.DAT", b"memory");
+    f.add("SONY/LUT/BIRDS.DAT", b"unrelated");
+    let first = save();
+    assert!(first.error.is_none());
+    assert_eq!((first.updated, first.keys.len()), (2, 2));
+    let key = Path::new("7RM6-1234").join(SETTINGS);
+    assert_eq!(first.keys[0], key);
+    let current = first.directory.join(&key);
+    let view = profiles::library::read(cache, &key, 0).unwrap();
+    assert_eq!(view.path, current);
+    assert_eq!(
+        profiles::restore::recorded_source(cache, &key, &view.digest, &[]).unwrap(),
+        Some(PathBuf::from(&original))
+    );
+    let modified = fs::metadata(&current).unwrap().modified().unwrap();
+    let again = save();
+    assert_eq!((again.updated, again.keys), (0, first.keys));
+    assert_eq!(
+        fs::metadata(&current).unwrap().modified().unwrap(),
+        modified
+    );
+    f.add(&original, b"later");
+    assert_eq!(save().updated, 1);
+    assert_eq!(read(&current), b"later");
+    assert_eq!(profiles::library::list(cache).unwrap().len(), 2);
+    assert_eq!(fs::read_dir(&f.request.nas_root).unwrap().count(), 0);
+    assert!(!first.directory.join("DCIM").exists());
+
+    f.add(SETTINGS, b"second layout");
+    let both = save();
+    assert_eq!((both.updated, both.keys.len()), (2, 3));
+    assert_eq!(read(&current), b"second layout");
+    let private = Path::new("7RM6-1234").join(&original);
+    assert_eq!(read(&both.directory.join(&private)), b"later");
+    assert_eq!(profiles::library::list(cache).unwrap().len(), 3);
+    assert_eq!(save().updated, 0);
+}
+
+#[test]
+fn manual_save_reports_completed_files_if_the_card_is_replaced_partway() {
+    let f = Fixture::new();
+    f.add(SETTINGS, b"original");
+    f.add("SONY/SETTING/7RM6/CAMPRO01.DAT", b"memory");
+    let cache = f.request.profile_cache.as_ref().unwrap();
+    let save = |cancel: &AtomicBool| {
+        profiles::save_from_card(&f.request.root, cache, None, None, cancel, || {
+            if cache.join("current").exists() {
+                Err("card changed".into())
+            } else {
+                Ok(())
+            }
+        })
+    };
+    assert!(save(&AtomicBool::new(true)).is_err());
+    assert!(!cache.exists());
+    let partial = save(&AtomicBool::new(false)).unwrap();
+    assert_eq!(partial.error.as_deref(), Some("card changed"));
+    assert_eq!((partial.updated, partial.keys.len()), (1, 1));
+    let cached = profiles::library::list(cache).unwrap();
+    assert_eq!(cached.len(), 1);
+    assert_eq!(cached[0].key, partial.keys[0]);
+    assert_eq!(read(&cached[0].path), b"original");
+}
+
+#[test]
 fn sony_preview_reads_named_memories_only_from_a_checked_record() {
     let f = Fixture::new();
     let mut bytes = vec![0u8; 60];

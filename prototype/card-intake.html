@@ -400,6 +400,12 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
 .prof-picker label, .prof-controls label, .prof-edit label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .prof-picker select, .prof-controls select, .prof-controls input, .prof-edit input { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; max-width: 100%; }
 .prof-picker select { max-width: 100%; }
+.profile-head, .profile-actions { flex-wrap: wrap; align-items: center; }
+.profile-actions { display: flex; gap: 8px; max-width: 100%; }
+.profile-actions .prof-picker { align-items: center; gap: 6px; max-width: 100%; }
+#profile-source { max-width: min(100%, 20rem); }
+#profile-save-status { margin: 0 0 12px; font-size: 13px; overflow-wrap: anywhere; }
+#profile-save-status:empty { display: none; }
 .prof-write { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .prof-write p { width: 100%; margin: 0; overflow-wrap: anywhere; }
 .prof-write [role=status] { font-size: 13px; }
@@ -1287,7 +1293,15 @@ td .btn-quiet { padding: 3px 10px; font-size: 12.5px; }
   </section>
 
   <section id="page-profiles" class="app-page" role="tabpanel" aria-labelledby="tab-profiles" hidden>
-    <div class="sec-head"><h2 class="sec-title">Camera profiles</h2><button type="button" class="btn-quiet" id="profile-refresh">Refresh</button></div>
+    <div class="sec-head profile-head">
+      <h2 class="sec-title">Camera profiles</h2>
+      <div class="profile-actions">
+        <div class="prof-picker" id="profile-source-picker" hidden><label for="profile-source">来源卡</label><select id="profile-source"></select></div>
+        <button type="button" class="btn-small" id="profile-save" aria-describedby="profile-save-status" disabled>将sd卡中的配置文件保存到电脑</button>
+        <button type="button" class="btn-quiet" id="profile-refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="muted" id="profile-save-status" role="status"></p>
     <div class="prof-picker" id="profile-picker" hidden><label for="profile-files">Current profile</label><select id="profile-files"></select></div>
       <div class="profile-tabs" role="tablist" aria-label="Camera profile views">
         <button type="button" role="tab" id="profile-details-tab" aria-controls="profile-details-panel" aria-selected="true">Profile details</button>
@@ -3575,6 +3589,7 @@ window.mountIntakePages = function (api) {
   let before = "", difference = null;
   let targets = [], picked = "", checking = false, checked = false, targetError = "";
   let writing = false, writeResult = null;
+  let sourcePicked = "", saving = false, saveResult = null;
   const emulator = window.mountProfileEmulator(api);
 
   function activate(id) {
@@ -3607,7 +3622,7 @@ window.mountIntakePages = function (api) {
   window.addEventListener("hashchange", () => activate(location.hash.slice(1)));
 
   function message(text) { $("profile-state").textContent = text; }
-  async function refresh(force) {
+  async function refresh(force, preferredKey) {
     if (!invoke) { message("Open Card Intake to view the current profiles on this computer."); return; }
     const token = ++revision;
     if (!view) message("Reading current profiles…");
@@ -3615,7 +3630,8 @@ window.mountIntakePages = function (api) {
       const next = await invoke("current_profiles");
       if (token !== revision) return;
       const old = files.find(f => f.key === key);
-      const selected = (!old || key === files[0]?.key ? next[0] : next.find(f => f.key === key)) || next[0];
+      const selected = next.find(f => f.key === preferredKey) ||
+        (!old || key === files[0]?.key ? next[0] : next.find(f => f.key === key)) || next[0];
       files = next;
       $("profile-picker").hidden = files.length < 2;
       $("profile-files").innerHTML = files.map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
@@ -3623,7 +3639,7 @@ window.mountIntakePages = function (api) {
         key = ""; view = null; dirty = false;
         emulator.setProfile("",null);
         $("profile-content").hidden = true;
-        message("No current profiles yet. Import a card containing saved camera settings.");
+        message("No current profiles yet. Save a profile from an inserted card to view it here.");
         return;
       }
       $("profile-files").value = selected.key;
@@ -3673,11 +3689,18 @@ window.mountIntakePages = function (api) {
     return items.map(([k,v]) => '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
   }
   function targetId(t) { return JSON.stringify([t.root,t.id,t.serial]); }
-  function chosenTarget() { return targets.length === 1 ? targets[0] : targets.find(t => targetId(t) === picked); }
+  function selectedCard(id) { return targets.length === 1 ? targets[0] : targets.find(t => targetId(t) === id); }
   function writeScope(target) { return JSON.stringify([key,view?.digest,view?.card_source,target && targetId(target)]); }
 
+  function updateCardPicker(select, id, placeholder) {
+    select.replaceChildren();
+    if (targets.length !== 1) select.add(new Option(placeholder,""));
+    for (const t of targets) select.add(new Option(t.label + " · " + t.root,targetId(t)));
+    select.value = targets.length === 1 ? targetId(targets[0]) : id;
+  }
+
   async function pollTargets() {
-    if (active !== "profiles" || !invoke || checking || writing) return;
+    if (active !== "profiles" || !invoke || checking || writing || saving) return;
     if (api.busy()) { renderWrite(); return; }
     checking = true;
     try {
@@ -3685,23 +3708,67 @@ window.mountIntakePages = function (api) {
       if (!checked || targetError || JSON.stringify(next) !== JSON.stringify(targets)) {
         targets = next;
         if (!targets.some(t => targetId(t) === picked)) picked = "";
-        const select = $("profile-target");
-        select.replaceChildren();
-        if (targets.length !== 1) select.add(new Option(targets.length ? "Choose a card" : "No card detected",""));
-        for (const t of targets) select.add(new Option(t.label + " · " + t.root,targetId(t)));
-        select.value = targets.length === 1 ? targetId(targets[0]) : picked;
+        if (!targets.some(t => targetId(t) === sourcePicked)) sourcePicked = "";
+        updateCardPicker($("profile-target"),picked,targets.length ? "Choose a card" : "No card detected");
+        updateCardPicker($("profile-source"),sourcePicked,"选择来源卡");
       }
       targetError = "";
     } catch (e) {
-      targets = []; picked = ""; targetError = String(e);
+      targets = []; picked = ""; sourcePicked = ""; targetError = String(e);
       $("profile-target").replaceChildren(new Option("Card list unavailable",""));
+      $("profile-source").replaceChildren();
     } finally {
       checking = false; checked = true; renderWrite();
     }
   }
 
+  function renderSave(busy) {
+    const card = selectedCard(sourcePicked);
+    if (saveResult && card && saveResult.card !== targetId(card)) saveResult = null;
+    $("profile-source-picker").hidden = targets.length < 2;
+    $("profile-source").disabled = busy || saving;
+    $("profile-save").disabled = !card || busy || saving;
+    const status = saving ? "正在读取并校验卡中的配置文件…" : saveResult?.message ||
+      (busy ? "当前任务完成后即可保存配置。" : targetError ? "无法读取存储卡列表。" + targetError :
+      !checked ? "正在检测存储卡…" : !targets.length ? "请插入存有相机配置的存储卡。" :
+      !card ? "请选择要读取的存储卡。" : "来源卡：" + card.label + " · " + card.root);
+    if ($("profile-save-status").textContent !== status) $("profile-save-status").textContent = status;
+  }
+
+  async function saveProfiles() {
+    const card = selectedCard(sourcePicked);
+    if (!card || saving || api.busy()) return;
+    saving = true;
+    saveResult = null;
+    api.profileWriting(true,"Saving camera profiles to this computer");
+    renderWrite();
+    try {
+      const camera = api.cameraOnCard(card);
+      const result = await invoke("save_card_profiles", {
+        card: {root:card.root,id:card.id,serial:card.serial ?? null},
+        camera: camera?.model || null, cameraSerial: camera?.serial || camera?.internal_serial || null
+      });
+      let message = "这张卡上未找到支持的相机配置文件。";
+      if (result.keys.length) {
+        const same = result.keys.length - result.updated;
+        const counts = [];
+        if (result.updated) counts.push("已保存 " + fmt(result.updated) + " 个配置文件");
+        if (same) counts.push(fmt(same) + " 个配置与本地相同，已跳过");
+        message = counts.join("，") + "。保存位置：" + result.directory;
+        if (result.error) message += "。保存中断：" + result.error;
+        if (result.updated || !view || key !== result.keys[0]) await refresh(true, result.keys[0]);
+      }
+      saveResult = {card:targetId(card), message};
+    } catch (e) {
+      saveResult = {card:targetId(card), message:"保存配置失败。" + e};
+    } finally {
+      saving = false; api.profileWriting(false); renderWrite(); pollTargets();
+    }
+  }
+
   function renderWrite() {
-    const target = chosenTarget(), busy = api.busy();
+    const target = selectedCard(picked), busy = api.busy();
+    renderSave(busy);
     emulator.setTargets(targets,busy);
     if (writeResult?.scope !== writeScope(target)) writeResult = null;
     const conflict = !!writeResult?.existing;
@@ -3719,7 +3786,7 @@ window.mountIntakePages = function (api) {
   }
 
   async function writeProfile(replacing) {
-    const card = chosenTarget(), scope = writeScope(card);
+    const card = selectedCard(picked), scope = writeScope(card);
     if (!view?.card_source || view.edited_copy || !card || writing || api.busy()) return;
     const replace = replacing && writeResult?.scope === scope ? writeResult.existing : null;
     if (replacing && !replace) return;
@@ -3929,11 +3996,13 @@ window.mountIntakePages = function (api) {
   }
 
   $("profile-refresh").addEventListener("click",() => { refresh(true); pollTargets(); });
+  $("profile-save").addEventListener("click",saveProfiles);
+  $("profile-source").addEventListener("change",e => { sourcePicked=e.target.value; saveResult=null; renderSave(api.busy()); });
   $("profile-target").addEventListener("change",e => { picked=e.target.value; renderWrite(); });
   $("profile-write").addEventListener("click",() => writeProfile(false));
   $("profile-replace").addEventListener("click",() => writeProfile(true));
   $("profile-keep").addEventListener("click",() => {
-    writeResult={scope:writeScope(chosenTarget()),message:"Kept the file on the card."}; renderWrite();
+    writeResult={scope:writeScope(selectedCard(picked)),message:"Kept the file on the card."}; renderWrite();
   });
   $("profile-files").addEventListener("change",e => load(e.target.value,0));
   $("profile-compare").addEventListener("change",e => { before=e.target.value; load(key,view.section); });
@@ -4697,11 +4766,15 @@ window.mountIntakePages = function (api) {
 
   var demoProfile = { key: "model-demo/SONY/CAMSET/CAMSET01.DAT", source: "SONY/CAMSET/CAMSET01.DAT",
     path: "Demo/profile/current/model-demo/SONY/CAMSET/CAMSET01.DAT", size: 86, modified: "2026-11-06T18:00:00" };
+  var demoCurrent = [demoProfile];
+  function demoCardFile(source) {
+    return {source:source, kind:"Sony camera settings", model:"ILCE-7RM6", size:demoProfile.size, modified:demoProfile.modified, fields:[]};
+  }
+  reports[SD].profiles = [demoCardFile("SONY/CAMSET/CAMSET03.DAT")];
   var demoEntries = [
     { id: "0x0001", offset: 72, size: 1, count: 1, raw: "01", preview: "1", status: "documented", fields: [["Image size","Large"]], source: "Demo mapping" },
     { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
   ];
-  var writtenProfiles = new Set();
   var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
   var demoMemories = [
     { name: "Still MR1 · Portrait", fields: [["Saved exposure","F2.8 · 1/250 s"],["Saved exposure mode","Aperture priority"],["ISO sensitivity","ISO 100"]] },
@@ -4735,7 +4808,7 @@ window.mountIntakePages = function (api) {
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:copy(demoMemories),picture_profiles:[],path:demoProfile.path});
+          memories:copy(demoMemories),picture_profiles:[],path:"Demo/profile/current/" + args.base.key});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {
@@ -4757,24 +4830,43 @@ window.mountIntakePages = function (api) {
         var slot=ticket.target.id+"/"+ticket.version, identical=editWrites.has(slot);
         editWrites.set(slot,true);return Promise.resolve({status:identical?"identical":"written",path:ticket.path,check:{bytes:86,xxh64:"9acde0afe5b77fed"}});
       }
-      case "current_profiles": return Promise.resolve([copy(demoProfile)]);
+      case "current_profiles": return Promise.resolve(copy(demoCurrent));
+      case "compare_current_profiles": return Promise.resolve({counts:[0],previous:{}});
       case "profile_write_targets":
         return Promise.resolve(roots.map(function (root) {
-          return {root: root, id: reports[root].volume.id, serial: null, label: reports[root].volume.name || "Demo card"};
+          return {root: root, id: reports[root].volume.id, serial: reports[root].drive.card_serial || null, label: reports[root].volume.name || "Demo card"};
         }));
+      case "save_card_profiles": {
+        var card = args.card, report = reports[card.root];
+        if (!roots.includes(card.root) || report.volume.id !== card.id || (report.drive.card_serial || null) !== card.serial)
+          return Promise.reject("The selected card changed.");
+        var result = { directory: "Demo/profile/current", keys: [], updated: 0, error: null };
+        (report.profiles || []).forEach(function (file) {
+          var key = "model-demo/" + file.source;
+          result.keys.push(key);
+          if (demoCurrent.some(function (p) { return p.key === key; })) return;
+          demoCurrent.unshift({ key:key, source:file.source, path:result.directory + "/" + key, size:file.size, modified:file.modified });
+          result.updated++;
+        });
+        return Promise.resolve(result);
+      }
       case "write_current_profile": {
         var target = args.target, selection = args.selection;
         if (!roots.includes(target.root) || reports[target.root].volume.id !== target.id) return Promise.reject("The selected card changed.");
-        if (selection.key !== demoProfile.key || selection.digest !== "demo" || selection.source !== demoProfile.source) return Promise.reject("Refresh the demo profile.");
-        var path = target.root.replace(/[\\/]+$/, "") + "/" + demoProfile.source;
-        var status = writtenProfiles.has(target.id) ? "identical" : "written";
-        writtenProfiles.add(target.id);
+        if (!demoCurrent.some(p => p.key === selection.key && p.source === selection.source) || selection.digest !== "demo") return Promise.reject("Refresh the demo profile.");
+        var path = target.root.replace(/[\\/]+$/, "") + "/" + selection.source;
+        var cardFiles = reports[target.root].profiles || (reports[target.root].profiles = []);
+        var status = cardFiles.some(p => p.source === selection.source) ? "identical" : "written";
+        if (status === "written") cardFiles.push(demoCardFile(selection.source));
         return Promise.resolve({status:status, path:path, check:{bytes:demoProfile.size, xxh64:"9acde0afe5b77fed"}});
       }
-      case "read_current_profile":
-        return Promise.resolve({ profile: { source: demoProfile.source, size: demoProfile.size, model: "Demo camera", kind: "Camera settings",
-          fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: demoProfile.path, mapping_path: "Demo/profile/mapping.json",
-          card_source: demoProfile.source, digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+      case "read_current_profile": {
+        var current = demoCurrent.find(p => p.key === args.key);
+        if (!current) return Promise.reject("Choose a demo profile.");
+        return Promise.resolve({ profile: { source: current.source, size: current.size, model: "Demo camera", kind: "Camera settings",
+          fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: current.path, mapping_path: "Demo/profile/mapping.json",
+          card_source: current.source, digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+      }
       case "confirm_profile_mapping": {
         var change = args.confirmation, row = demoEntries.find(function (r) { return r.offset === change.offset; });
         if (!row || change.digest !== "demo") return Promise.reject("Unknown demo entry.");
@@ -7394,8 +7486,14 @@ window.mountIntakePages = function (api) {
   /* ---------- Start ---------- */
   var pages = window.mountIntakePages({ invoke: invoke, esc: esc, fmt: fmt, baseName: baseName,
     busy: function () { return !!(state.copyJob || state.delivering || state.eject || (state.run && state.run.active)); },
-    profileWriting: function (writing) {
-      state.copyJob = writing ? { title: "Writing camera profile" } : null;
+    cameraOnCard: function (card) {
+      var report = state.report;
+      if (state.current !== card.root || report?.volume.id !== card.id ||
+        (report.drive?.card_serial || null) !== (card.serial || null)) return null;
+      return report.camera;
+    },
+    profileWriting: function (writing, title) {
+      state.copyJob = writing ? { title: title || "Writing camera profile" } : null;
       updateSummary(); renderHistory(); renderEject(); renderBackupDrives();
     },
     imports: function () { return state.ledger.imports || []; }, importedPath: importedPath });

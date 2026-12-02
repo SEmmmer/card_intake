@@ -57,6 +57,7 @@ async function app(t, network = true, options = {}) {
         case 'current_profiles': return Promise.resolve(options.currentProfiles || []);
         case 'read_current_profile': return options.readProfile(args);
         case 'profile_write_targets': return Promise.resolve(plain(options.writeTargets || []));
+        case 'save_card_profiles': return options.saveProfiles(args);
         case 'write_current_profile': return options.writeProfile(args);
         case 'compare_current_profiles': return options.compareProfiles(args);
         case 'confirm_profile_mapping': return options.confirmMapping(args.confirmation);
@@ -256,6 +257,80 @@ test('the three pages switch without interrupting a running import', async t => 
   assert.equal(a.fixture.request, request);
   assert.match(a.$('#done').textContent, /Import complete/);
   assert.equal(a.$('#page-intake').hidden, false);
+});
+
+test('a single card can populate an empty profile library directly and retry without a NAS', async t => {
+  const card = {root:'E:\\',id:'CARD-ID',serial:null,label:'SDXC'};
+  const files = [], source = 'SONY/CAMSET/CAMSET01.DAT', directory = 'C:\\cache\\profile\\current';
+  let finish;
+  const a = await app(t,false,{
+    currentProfiles:files, writeTargets:[card],
+    saveProfiles:() => new Promise(resolve => { finish=resolve; }),
+    readProfile:async () => ({profile:{source,size:10,kind:'Camera settings',fields:[]},card_source:source,
+      path:directory+'\\'+source,digest:'current',raw_pages:1,section:0,sections:[],rows:[],highlights:[]})
+  });
+  const click = async id => { a.$(id).click(); await settle(); };
+  await click('#tab-profiles');
+  assert.equal(a.$('#profile-content').hidden,true);
+  assert.equal(a.$('#profile-save').textContent,'将sd卡中的配置文件保存到电脑');
+  assert.equal(a.$('#profile-source-picker').hidden,true);
+  assert.equal(a.$('#profile-save').disabled,false);
+  await click('#profile-save');
+  assert.deepEqual(a.last('save_card_profiles'),{card:{root:card.root,id:card.id,serial:null},camera:'ILCE-7RM6',cameraSerial:'03506694'});
+  assert.equal(a.$('#profile-save').disabled,true);
+  await click('#profile-save');
+  assert.equal(a.calls.filter(c=>c.command==='save_card_profiles').length,1);
+  files.push({key:'another',size:20,modified:'2026-12-02'},{key:source,size:10,modified:'2026-12-01'});
+  finish({directory,keys:[source],updated:1,error:null}); await settle();
+  assert.equal(a.$('#profile-content').hidden,false);
+  assert.equal(a.$('#profile-files').value,source);
+  assert.deepEqual(a.last('read_current_profile'),{key:source,section:0});
+  assert.match(a.$('#profile-save-status').textContent,/已保存 1 个配置文件/);
+  assert.ok(a.$('#profile-save-status').textContent.includes(directory));
+  await click('#profile-save');
+  finish({directory,keys:[source],updated:0,error:null}); await settle();
+  assert.match(a.$('#profile-save-status').textContent,/1 个配置与本地相同，已跳过/);
+  assert.equal(a.calls.filter(c=>c.command==='read_current_profile').length,1);
+  assert.ok(!a.calls.some(c=>['start_import','write_current_profile','write_edited_profile'].includes(c.command)));
+});
+
+test('saving profiles requires an independent source choice and handles empty, swapped and missing cards', async t => {
+  const targets = [
+    {root:'E:\\',id:'CARD-ID',serial:'replacement',label:'SD A'},
+    {root:'F:\\',id:'other',serial:null,label:'SD B'}
+  ];
+  let failure = false;
+  const a = await app(t,true,{writeTargets:targets,saveProfiles:async () => {
+    if (failure) throw new Error('Card replaced');
+    return {directory:'local',keys:[],updated:0,error:null};
+  }});
+  const click = async id => { a.$(id).click(); await settle(); };
+  const select = (id,index) => {
+    a.$(id).selectedIndex=index;
+    a.$(id).dispatchEvent(new a.window.Event('change'));
+  };
+  await click('#tab-profiles');
+  assert.equal(a.$('#profile-source-picker').hidden,false);
+  assert.equal(a.$('#profile-save').disabled,true);
+  select('#profile-target',2);
+  assert.equal(a.$('#profile-save').disabled,true);
+  select('#profile-source',1);
+  assert.equal(a.$('#profile-target').selectedIndex,2);
+  await click('#profile-save');
+  assert.deepEqual(a.last('save_card_profiles'),{card:{root:'E:\\',id:'CARD-ID',serial:'replacement'},camera:null,cameraSerial:null});
+  assert.match(a.$('#profile-save-status').textContent,/未找到/);
+  select('#profile-source',2);
+  failure=true;
+  await click('#profile-save');
+  assert.equal(a.last('save_card_profiles').card.id,'other');
+  assert.match(a.$('#profile-save-status').textContent,/保存配置失败.*Card replaced/);
+  targets.length=0;
+  a.timers.get(2000)(); await settle();
+  assert.equal(a.$('#profile-save').disabled,true);
+  targets.push({root:'F:\\',id:'new',serial:null,label:'SD C'});
+  a.timers.get(2000)(); await settle();
+  assert.match(a.$('#profile-save-status').textContent,/SD C/);
+  assert.equal(a.$('#profile-save').disabled,false);
 });
 
 test('profile restore binds the card, original path and version, and confirms a different file separately', async t => {

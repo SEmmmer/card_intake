@@ -205,7 +205,12 @@ pub fn settings_only_shoot(profiles: &[Profile]) -> Option<crate::grouping::Shoo
 
 /// The SD and CFexpress layouts describe the same model/slot. A body serial,
 /// when reported for this model, separates two bodies of the same model.
-fn cache_relative(profile: &Profile, camera: Option<&str>, serial: Option<&str>) -> PathBuf {
+fn cache_key(
+    profile: &Profile,
+    on_card: &[Profile],
+    camera: Option<&str>,
+    serial: Option<&str>,
+) -> PathBuf {
     let model_key = |s: &str| {
         s.trim_start_matches("ILCE-")
             .chars()
@@ -213,7 +218,7 @@ fn cache_relative(profile: &Profile, camera: Option<&str>, serial: Option<&str>)
             .flat_map(char::to_uppercase)
             .collect::<String>()
     };
-    let mut key = PathBuf::from("current");
+    let mut key = PathBuf::new();
     if let (Some(model), Some(camera), Some(serial)) = (&profile.model, camera, serial)
         && model_key(model) == model_key(camera)
         && !serial.is_empty()
@@ -227,14 +232,101 @@ fn cache_relative(profile: &Profile, camera: Option<&str>, serial: Option<&str>)
         key.push(format!("model-{}", model_key(model)));
     }
     let mut parts = profile.source.components();
-    if parts
-        .clone()
-        .next()
-        .is_some_and(|c| c.as_os_str().eq_ignore_ascii_case("PRIVATE"))
+    if parts.next().is_some_and(|c| c.as_os_str().eq_ignore_ascii_case("PRIVATE"))
+        // If a single card contains both layouts, retain both named originals.
+        && !on_card.iter().any(|p| p.source.as_os_str().eq_ignore_ascii_case(parts.as_path().as_os_str()))
     {
-        parts.next();
+        return key.join(parts.as_path());
     }
-    key.join(parts.as_path())
+    key.join(&profile.source)
+}
+
+fn profile_file(
+    card: &Path,
+    profile: &Profile,
+    cancel: &AtomicBool,
+) -> Result<(CopyFile, String), String> {
+    let source = copies::file(card, profile.source.clone())?;
+    let digest = archive::fingerprint(copies::open(&source.source)?, cancel)?;
+    copies::unchanged(&source)?;
+    Ok((source, digest))
+}
+
+fn save_current(
+    cache: &Path,
+    key: &Path,
+    source: &CopyFile,
+    digest: &str,
+    cancel: &AtomicBool,
+) -> Result<bool, String> {
+    fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    // Publish the bytes only once their matching card path is durable.
+    restore::remember_source(cache, key, digest, &source.relative)?;
+    archive::publish(
+        cache,
+        &Path::new("current").join(key),
+        source,
+        digest,
+        true,
+        cancel,
+    )
+}
+
+#[derive(Debug, Serialize)]
+pub struct LocalSave {
+    pub directory: PathBuf,
+    /// Full camera settings first, newest on the card first within each kind.
+    pub keys: Vec<PathBuf>,
+    pub updated: usize,
+    pub error: Option<String>,
+}
+
+/// Save only the card's profiles, using the same current slots as a media import.
+pub fn save_from_card(
+    card: &Path,
+    cache: &Path,
+    camera: Option<&str>,
+    serial: Option<&str>,
+    cancel: &AtomicBool,
+    check_card: impl Fn() -> Result<(), String>,
+) -> Result<LocalSave, String> {
+    copies::cancelled(cancel)?;
+    check_card()?;
+    let mut profiles = on_card(card)?;
+    if profiles.is_empty() {
+        check_card()?;
+    }
+    profiles.sort_by_key(|p| {
+        (
+            p.kind == "Sony memory recall",
+            std::cmp::Reverse(p.modified),
+        )
+    });
+    let mut result = LocalSave {
+        directory: cache.join("current"),
+        keys: Vec::new(),
+        updated: 0,
+        error: None,
+    };
+    for profile in &profiles {
+        let key = cache_key(profile, &profiles, camera, serial);
+        let saved = profile_file(card, profile, cancel).and_then(|(source, digest)| {
+            check_card()?;
+            save_current(cache, &key, &source, &digest, cancel)
+        });
+        match saved {
+            Ok(updated) => {
+                result.updated += usize::from(updated);
+                result.keys.push(key);
+            }
+            Err(error) if result.keys.is_empty() => return Err(error),
+            Err(error) => {
+                result.error = Some(error);
+                break;
+            }
+        }
+    }
+    Ok(result)
 }
 
 /// Returns the durable local files to include in the offline recovery manifest.
@@ -250,24 +342,16 @@ pub(crate) fn capture(
     for profile in profiles {
         copies::cancelled(cancel)?;
         check_volumes()?;
-        let source = copies::file(&request.root, profile.source.clone())?;
-        let digest = archive::fingerprint(copies::open(&source.source)?, cancel)?;
-        copies::unchanged(&source)?;
+        let (source, digest) = profile_file(&request.root, profile, cancel)?;
         let current = if let Some(cache) = &request.profile_cache {
-            fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
-            let relative = cache_relative(
+            let key = cache_key(
                 profile,
+                profiles,
                 request.camera.as_deref(),
                 request.camera_serial.as_deref(),
             );
-            archive::publish(cache, &relative, &source, &digest, true, cancel)?;
-            restore::remember_source(
-                cache,
-                relative.strip_prefix("current").unwrap(),
-                &digest,
-                &profile.source,
-            )?;
-            Some(cache.join(relative))
+            save_current(cache, &key, &source, &digest, cancel)?;
+            Some(cache.join("current").join(key))
         } else {
             None
         };

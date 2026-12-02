@@ -737,11 +737,15 @@
 
   var demoProfile = { key: "model-demo/SONY/CAMSET/CAMSET01.DAT", source: "SONY/CAMSET/CAMSET01.DAT",
     path: "Demo/profile/current/model-demo/SONY/CAMSET/CAMSET01.DAT", size: 86, modified: "2026-11-06T18:00:00" };
+  var demoCurrent = [demoProfile];
+  function demoCardFile(source) {
+    return {source:source, kind:"Sony camera settings", model:"ILCE-7RM6", size:demoProfile.size, modified:demoProfile.modified, fields:[]};
+  }
+  reports[SD].profiles = [demoCardFile("SONY/CAMSET/CAMSET03.DAT")];
   var demoEntries = [
     { id: "0x0001", offset: 72, size: 1, count: 1, raw: "01", preview: "1", status: "documented", fields: [["Image size","Large"]], source: "Demo mapping" },
     { id: "0x0002", offset: 81, size: 1, count: 1, raw: "00", preview: "0", status: "unknown", fields: [], source: "" }
   ];
-  var writtenProfiles = new Set();
   var editedProfiles = new Map(), editWrites = new Map(), editTicket = null;
   var demoMemories = [
     { name: "Still MR1 · Portrait", fields: [["Saved exposure","F2.8 · 1/250 s"],["Saved exposure mode","Aperture priority"],["ISO sensitivity","ISO 100"]] },
@@ -775,7 +779,7 @@
     switch (command) {
       case "open_profile_emulator":
         return Promise.resolve({controls:copy(editControls(args.base)),versions:Array.from(editedProfiles.values(),v=>v.version).reverse(),
-          memories:copy(demoMemories),picture_profiles:[],path:demoProfile.path});
+          memories:copy(demoMemories),picture_profiles:[],path:"Demo/profile/current/" + args.base.key});
       case "preview_profile_edits": return Promise.resolve(changesFor(args.base,args.edits));
       case "saved_profile_edits": return Promise.resolve(Array.from(editedProfiles.values(),v=>v.version).reverse());
       case "save_profile_edits": {
@@ -797,24 +801,43 @@
         var slot=ticket.target.id+"/"+ticket.version, identical=editWrites.has(slot);
         editWrites.set(slot,true);return Promise.resolve({status:identical?"identical":"written",path:ticket.path,check:{bytes:86,xxh64:"9acde0afe5b77fed"}});
       }
-      case "current_profiles": return Promise.resolve([copy(demoProfile)]);
+      case "current_profiles": return Promise.resolve(copy(demoCurrent));
+      case "compare_current_profiles": return Promise.resolve({counts:[0],previous:{}});
       case "profile_write_targets":
         return Promise.resolve(roots.map(function (root) {
-          return {root: root, id: reports[root].volume.id, serial: null, label: reports[root].volume.name || "Demo card"};
+          return {root: root, id: reports[root].volume.id, serial: reports[root].drive.card_serial || null, label: reports[root].volume.name || "Demo card"};
         }));
+      case "save_card_profiles": {
+        var card = args.card, report = reports[card.root];
+        if (!roots.includes(card.root) || report.volume.id !== card.id || (report.drive.card_serial || null) !== card.serial)
+          return Promise.reject("The selected card changed.");
+        var result = { directory: "Demo/profile/current", keys: [], updated: 0, error: null };
+        (report.profiles || []).forEach(function (file) {
+          var key = "model-demo/" + file.source;
+          result.keys.push(key);
+          if (demoCurrent.some(function (p) { return p.key === key; })) return;
+          demoCurrent.unshift({ key:key, source:file.source, path:result.directory + "/" + key, size:file.size, modified:file.modified });
+          result.updated++;
+        });
+        return Promise.resolve(result);
+      }
       case "write_current_profile": {
         var target = args.target, selection = args.selection;
         if (!roots.includes(target.root) || reports[target.root].volume.id !== target.id) return Promise.reject("The selected card changed.");
-        if (selection.key !== demoProfile.key || selection.digest !== "demo" || selection.source !== demoProfile.source) return Promise.reject("Refresh the demo profile.");
-        var path = target.root.replace(/[\\/]+$/, "") + "/" + demoProfile.source;
-        var status = writtenProfiles.has(target.id) ? "identical" : "written";
-        writtenProfiles.add(target.id);
+        if (!demoCurrent.some(p => p.key === selection.key && p.source === selection.source) || selection.digest !== "demo") return Promise.reject("Refresh the demo profile.");
+        var path = target.root.replace(/[\\/]+$/, "") + "/" + selection.source;
+        var cardFiles = reports[target.root].profiles || (reports[target.root].profiles = []);
+        var status = cardFiles.some(p => p.source === selection.source) ? "identical" : "written";
+        if (status === "written") cardFiles.push(demoCardFile(selection.source));
         return Promise.resolve({status:status, path:path, check:{bytes:demoProfile.size, xxh64:"9acde0afe5b77fed"}});
       }
-      case "read_current_profile":
-        return Promise.resolve({ profile: { source: demoProfile.source, size: demoProfile.size, model: "Demo camera", kind: "Camera settings",
-          fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: demoProfile.path, mapping_path: "Demo/profile/mapping.json",
-          card_source: demoProfile.source, digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+      case "read_current_profile": {
+        var current = demoCurrent.find(p => p.key === args.key);
+        if (!current) return Promise.reject("Choose a demo profile.");
+        return Promise.resolve({ profile: { source: current.source, size: current.size, model: "Demo camera", kind: "Camera settings",
+          fields: [["Saved in camera","2026-11-06 18:00:00"]] }, path: current.path, mapping_path: "Demo/profile/mapping.json",
+          card_source: current.source, digest: "demo", layout: "demo", sections: [{name:"Global settings",count:2}], total:2, section:0, raw_pages:0, rows:copy(demoEntries), highlights:[] });
+      }
       case "confirm_profile_mapping": {
         var change = args.confirmation, row = demoEntries.find(function (r) { return r.offset === change.offset; });
         if (!row || change.digest !== "demo") return Promise.reject("Unknown demo entry.");

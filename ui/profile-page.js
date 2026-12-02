@@ -13,6 +13,7 @@ window.mountIntakePages = function (api) {
   let before = "", difference = null;
   let targets = [], picked = "", checking = false, checked = false, targetError = "";
   let writing = false, writeResult = null;
+  let sourcePicked = "", saving = false, saveResult = null;
   const emulator = window.mountProfileEmulator(api);
 
   function activate(id) {
@@ -45,7 +46,7 @@ window.mountIntakePages = function (api) {
   window.addEventListener("hashchange", () => activate(location.hash.slice(1)));
 
   function message(text) { $("profile-state").textContent = text; }
-  async function refresh(force) {
+  async function refresh(force, preferredKey) {
     if (!invoke) { message("Open Card Intake to view the current profiles on this computer."); return; }
     const token = ++revision;
     if (!view) message("Reading current profiles…");
@@ -53,7 +54,8 @@ window.mountIntakePages = function (api) {
       const next = await invoke("current_profiles");
       if (token !== revision) return;
       const old = files.find(f => f.key === key);
-      const selected = (!old || key === files[0]?.key ? next[0] : next.find(f => f.key === key)) || next[0];
+      const selected = next.find(f => f.key === preferredKey) ||
+        (!old || key === files[0]?.key ? next[0] : next.find(f => f.key === key)) || next[0];
       files = next;
       $("profile-picker").hidden = files.length < 2;
       $("profile-files").innerHTML = files.map(f => '<option value="' + esc(f.key) + '">' + esc(f.key) + '</option>').join("");
@@ -61,7 +63,7 @@ window.mountIntakePages = function (api) {
         key = ""; view = null; dirty = false;
         emulator.setProfile("",null);
         $("profile-content").hidden = true;
-        message("No current profiles yet. Import a card containing saved camera settings.");
+        message("No current profiles yet. Save a profile from an inserted card to view it here.");
         return;
       }
       $("profile-files").value = selected.key;
@@ -111,11 +113,18 @@ window.mountIntakePages = function (api) {
     return items.map(([k,v]) => '<div><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>').join("");
   }
   function targetId(t) { return JSON.stringify([t.root,t.id,t.serial]); }
-  function chosenTarget() { return targets.length === 1 ? targets[0] : targets.find(t => targetId(t) === picked); }
+  function selectedCard(id) { return targets.length === 1 ? targets[0] : targets.find(t => targetId(t) === id); }
   function writeScope(target) { return JSON.stringify([key,view?.digest,view?.card_source,target && targetId(target)]); }
 
+  function updateCardPicker(select, id, placeholder) {
+    select.replaceChildren();
+    if (targets.length !== 1) select.add(new Option(placeholder,""));
+    for (const t of targets) select.add(new Option(t.label + " · " + t.root,targetId(t)));
+    select.value = targets.length === 1 ? targetId(targets[0]) : id;
+  }
+
   async function pollTargets() {
-    if (active !== "profiles" || !invoke || checking || writing) return;
+    if (active !== "profiles" || !invoke || checking || writing || saving) return;
     if (api.busy()) { renderWrite(); return; }
     checking = true;
     try {
@@ -123,23 +132,67 @@ window.mountIntakePages = function (api) {
       if (!checked || targetError || JSON.stringify(next) !== JSON.stringify(targets)) {
         targets = next;
         if (!targets.some(t => targetId(t) === picked)) picked = "";
-        const select = $("profile-target");
-        select.replaceChildren();
-        if (targets.length !== 1) select.add(new Option(targets.length ? "Choose a card" : "No card detected",""));
-        for (const t of targets) select.add(new Option(t.label + " · " + t.root,targetId(t)));
-        select.value = targets.length === 1 ? targetId(targets[0]) : picked;
+        if (!targets.some(t => targetId(t) === sourcePicked)) sourcePicked = "";
+        updateCardPicker($("profile-target"),picked,targets.length ? "Choose a card" : "No card detected");
+        updateCardPicker($("profile-source"),sourcePicked,"选择来源卡");
       }
       targetError = "";
     } catch (e) {
-      targets = []; picked = ""; targetError = String(e);
+      targets = []; picked = ""; sourcePicked = ""; targetError = String(e);
       $("profile-target").replaceChildren(new Option("Card list unavailable",""));
+      $("profile-source").replaceChildren();
     } finally {
       checking = false; checked = true; renderWrite();
     }
   }
 
+  function renderSave(busy) {
+    const card = selectedCard(sourcePicked);
+    if (saveResult && card && saveResult.card !== targetId(card)) saveResult = null;
+    $("profile-source-picker").hidden = targets.length < 2;
+    $("profile-source").disabled = busy || saving;
+    $("profile-save").disabled = !card || busy || saving;
+    const status = saving ? "正在读取并校验卡中的配置文件…" : saveResult?.message ||
+      (busy ? "当前任务完成后即可保存配置。" : targetError ? "无法读取存储卡列表。" + targetError :
+      !checked ? "正在检测存储卡…" : !targets.length ? "请插入存有相机配置的存储卡。" :
+      !card ? "请选择要读取的存储卡。" : "来源卡：" + card.label + " · " + card.root);
+    if ($("profile-save-status").textContent !== status) $("profile-save-status").textContent = status;
+  }
+
+  async function saveProfiles() {
+    const card = selectedCard(sourcePicked);
+    if (!card || saving || api.busy()) return;
+    saving = true;
+    saveResult = null;
+    api.profileWriting(true,"Saving camera profiles to this computer");
+    renderWrite();
+    try {
+      const camera = api.cameraOnCard(card);
+      const result = await invoke("save_card_profiles", {
+        card: {root:card.root,id:card.id,serial:card.serial ?? null},
+        camera: camera?.model || null, cameraSerial: camera?.serial || camera?.internal_serial || null
+      });
+      let message = "这张卡上未找到支持的相机配置文件。";
+      if (result.keys.length) {
+        const same = result.keys.length - result.updated;
+        const counts = [];
+        if (result.updated) counts.push("已保存 " + fmt(result.updated) + " 个配置文件");
+        if (same) counts.push(fmt(same) + " 个配置与本地相同，已跳过");
+        message = counts.join("，") + "。保存位置：" + result.directory;
+        if (result.error) message += "。保存中断：" + result.error;
+        if (result.updated || !view || key !== result.keys[0]) await refresh(true, result.keys[0]);
+      }
+      saveResult = {card:targetId(card), message};
+    } catch (e) {
+      saveResult = {card:targetId(card), message:"保存配置失败。" + e};
+    } finally {
+      saving = false; api.profileWriting(false); renderWrite(); pollTargets();
+    }
+  }
+
   function renderWrite() {
-    const target = chosenTarget(), busy = api.busy();
+    const target = selectedCard(picked), busy = api.busy();
+    renderSave(busy);
     emulator.setTargets(targets,busy);
     if (writeResult?.scope !== writeScope(target)) writeResult = null;
     const conflict = !!writeResult?.existing;
@@ -157,7 +210,7 @@ window.mountIntakePages = function (api) {
   }
 
   async function writeProfile(replacing) {
-    const card = chosenTarget(), scope = writeScope(card);
+    const card = selectedCard(picked), scope = writeScope(card);
     if (!view?.card_source || view.edited_copy || !card || writing || api.busy()) return;
     const replace = replacing && writeResult?.scope === scope ? writeResult.existing : null;
     if (replacing && !replace) return;
@@ -367,11 +420,13 @@ window.mountIntakePages = function (api) {
   }
 
   $("profile-refresh").addEventListener("click",() => { refresh(true); pollTargets(); });
+  $("profile-save").addEventListener("click",saveProfiles);
+  $("profile-source").addEventListener("change",e => { sourcePicked=e.target.value; saveResult=null; renderSave(api.busy()); });
   $("profile-target").addEventListener("change",e => { picked=e.target.value; renderWrite(); });
   $("profile-write").addEventListener("click",() => writeProfile(false));
   $("profile-replace").addEventListener("click",() => writeProfile(true));
   $("profile-keep").addEventListener("click",() => {
-    writeResult={scope:writeScope(chosenTarget()),message:"Kept the file on the card."}; renderWrite();
+    writeResult={scope:writeScope(selectedCard(picked)),message:"Kept the file on the card."}; renderWrite();
   });
   $("profile-files").addEventListener("change",e => load(e.target.value,0));
   $("profile-compare").addEventListener("change",e => { before=e.target.value; load(key,view.section); });

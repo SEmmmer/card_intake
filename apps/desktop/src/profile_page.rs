@@ -1,7 +1,7 @@
 use crate::AppState;
 pub mod editor;
 use card_intake_core::profiles::{
-    emulator,
+    self, emulator,
     library::{self, Cached, Confirmation, View},
     restore,
 };
@@ -94,6 +94,38 @@ pub async fn profile_write_targets(app: AppHandle) -> Result<Vec<restore::Target
             .cards
             .clone();
         Ok(restore::targets(&cards))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn save_card_profiles(
+    app: AppHandle,
+    card: restore::CardId,
+    camera: Option<String>,
+    camera_serial: Option<String>,
+) -> Result<profiles::LocalSave, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let job = state.begin_copy()?;
+        let cards = state
+            .ledger
+            .lock()
+            .map_err(|e| e.to_string())?
+            .cards
+            .clone();
+        profiles::save_from_card(
+            &card.root,
+            &state.local_data.join("profile"),
+            camera.as_deref(),
+            camera_serial.as_deref(),
+            &job.cancel,
+            || {
+                restore::check_target(&card, &cards)?;
+                state.check_card_is_itself(&card.root)
+            },
+        )
     })
     .await
     .map_err(|e| e.to_string())?
