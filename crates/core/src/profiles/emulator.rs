@@ -55,6 +55,7 @@ pub struct Memory {
     pub estimated_position: bool,
     pub observation: Option<mapping::MemoryObservation>,
     pub focus_area_limits: Vec<Reading>,
+    pub menu_readings: Vec<Reading>,
     pub fields: Vec<(String, String)>,
     pub matches: BTreeMap<String, String>,
 }
@@ -79,6 +80,7 @@ impl Reading {
             }
             Status::Confirmed if meaning.source == "Local mapping" => "local",
             Status::Reference => "reference",
+            Status::GlobalMatch => "memory",
             Status::ProfileInference if meaning.reference_id.is_some() => "same_model",
             _ => return None,
         };
@@ -210,6 +212,7 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
             let mut fields = Vec::new();
             let mut matches = BTreeMap::new();
             let mut focus_area_limits = Vec::new();
+            let mut menu_readings = Vec::new();
             let highlights = if observation.is_none_or(|m| m.registered) {
                 mapping::sony_memory::highlights(scope, &doc.sections[0], rows)
             } else {
@@ -223,21 +226,29 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
                 }
             }
             if !fields.is_empty() || !matches.is_empty() {
-                for &r in rows
-                    .iter()
-                    .filter(|r| mapping::sony_focus_limits::is_flag(r.id))
-                {
-                    let m = mapping::meaning(scope, r, None, None);
-                    if m.fields
-                        .first()
-                        .is_some_and(|(name, _)| name.starts_with("Focus Area Limit:"))
-                        && let Some(reading) = Reading::from_meaning(r.id, m)
-                    {
-                        focus_area_limits.push(reading);
+                let memory_matches = mapping::memory_matches(scope, &doc.sections);
+                let mut occurrences = BTreeMap::<u16, usize>::new();
+                for &r in rows {
+                    let limits = mapping::sony_focus_limits::is_flag(r.id);
+                    if !limits && !mapping::sony_reference::has_memory_menu_evidence(r.id) {
+                        continue;
+                    }
+                    let occurrence = occurrences.entry(r.id).or_default();
+                    let owner = local
+                        .as_ref()
+                        .and_then(|map| map.entries.get(&scope.key(r, *occurrence)));
+                    *occurrence += 1;
+                    let m = mapping::meaning(scope, r, owner, memory_matches.get(&r.id).cloned());
+                    if let Some(reading) = Reading::from_meaning(r.id, m) {
+                        if limits {
+                            focus_area_limits.push(reading);
+                        } else {
+                            menu_readings.push(reading);
+                        }
                     }
                 }
                 matches.extend(
-                    mapping::memory_matches(scope, &doc.sections)
+                    memory_matches
                         .into_values()
                         .flat_map(|m| m.fields)
                         .filter(|(name, _)| !fields.iter().any(|(known, _)| known == name)),
@@ -248,6 +259,7 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
                 estimated_position: mapping::sony_memory::estimated_position(i),
                 observation,
                 focus_area_limits,
+                menu_readings,
                 fields,
                 matches,
             })

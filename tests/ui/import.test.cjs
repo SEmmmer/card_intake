@@ -517,7 +517,15 @@ test('the menu keeps references and conflicting annotations read-only and scoped
     {id:0x045a,origin:'same_model',fields:[['Fn Menu (Still): Upper 1','Creative Look'],['Fn Menu (Still): Upper 2','Metering Mode (α1 II reference)']]},
     {id:0x0416,origin:'reference',fields:[['Bluetooth Function','On']]}
   ];
-  const memories=[{name:'Still MR1',fields:[['Saved exposure','F4']],matches:{'Drive mode':'Single'}}];
+  const memories=[
+    {name:'Still MR1',fields:[['Saved exposure','F4']],matches:{'Drive mode':'Single'},menu_readings:[
+      {id:0x1462,origin:'reference',fields:[['Custom 1 box position: Y','297']]},
+      {id:0x1010,origin:'same_model',fields:[['Test custom base','FL'],['Test unknown base','250']],field_statuses:['reference','unknown']}
+    ]},
+    {name:'Still MR2',fields:[['Saved exposure','F8']],matches:{},menu_readings:[
+      {id:0x1462,origin:'reference',fields:[['Custom 1 box position: Y','373']]}
+    ]}
+  ];
   const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
     open_profile_emulator:async()=>({versions:[base],controls,readings,memories,picture_details:{PP1:[['Manual knee point','95%']]},
       picture_reference_details:{PP1:[['Black level','0']]}})}});
@@ -537,6 +545,14 @@ test('the menu keeps references and conflicting annotations read-only and scoped
   assert.equal(result('0x0416'),null);
   assert.equal(result('0x04a3'),null);
   result('与全局编码吻合').click();assert.match(detail(),/拍摄模式/);
+  result('0x1462').click();assert.match(detail(),/297/);
+  result('Test custom base').click();assert.match(detail(),/α1 II 参考/);
+  result('Test unknown base').click();assert.match(detail(),/待解读/);
+  assert.equal(a.$('[data-area="choice"]'),null);
+  a.$('[data-detent="2"]').click();
+  result('0x1462').click();assert.match(detail(),/373/);
+  assert.equal(result('Test custom base'),null);
+  a.$('[data-detent="A"]').click();assert.equal(result('0x1462'),null);
   assert.equal(a.$('#emu-count').textContent,'0');
   assert.ok(!a.calls.some(c=>['preview_profile_edits','save_profile_edits','write_current_profile','write_edited_profile'].includes(c.command)));
 });

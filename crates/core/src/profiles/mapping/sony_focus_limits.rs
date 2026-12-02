@@ -34,6 +34,7 @@ pub(super) fn selected_area(kind: &str, rows: &[Record<'_>]) -> Option<Meaning> 
     };
     let first = byte(0x03a7)?;
     let (detail, alternate, flag, label) = match (kind, first) {
+        ("Still", 5) => (9, 8, 0x13dc, "Custom 1"),
         ("Still", 6) => (14, 14, TRACK_CENTER, "Tracking: Center Fix"),
         ("Movie", 4) => (8, 11, EXPAND, "Expand Spot"),
         _ => return None,
@@ -59,7 +60,11 @@ pub(super) fn selected_area(kind: &str, rows: &[Record<'_>]) -> Option<Meaning> 
     Some(Meaning {
         status: Status::ProfileInference,
         fields: vec![("Focus area".into(), format!("{label} (inferred)"))],
-        source: "All 22 saved focus-area bytes agree with the two α1 II numbering schemes and the checked option in this α7R VI memory. The owner's menu readouts cover the allowed areas. Confirmation of the active selection is pending.".into(),
+        source: if label == "Custom 1" {
+            "The public α7R VI SPLITS memory is documented as AF Custom 1. Its 22 selection bytes and enabled Custom 1 flag agree. https://www.amustard.com/underwater-settings-for-sony-a7r-vi/"
+        } else {
+            "All 22 saved focus-area bytes agree with the two α1 II numbering schemes and the checked option in this α7R VI memory. The owner's menu readouts cover the allowed areas. Confirmation of the active selection is pending."
+        }.into(),
         ..Meaning::default()
     })
 }
@@ -164,6 +169,7 @@ mod tests {
                 14,
                 "Tracking: Center Fix (inferred)",
             ),
+            ("Still", 0x13dc, 5, 9, 8, "Custom 1 (inferred)"),
             ("Movie", EXPAND, 4, 8, 11, "Expand Spot (inferred)"),
         ] {
             let codes = [[family], [main], [alternate]];

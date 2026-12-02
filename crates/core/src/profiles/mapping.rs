@@ -11,7 +11,7 @@ pub(super) mod sony_focus_limits;
 pub(super) mod sony_looks;
 pub(super) mod sony_memory;
 pub(super) mod sony_picture;
-mod sony_reference;
+pub(super) mod sony_reference;
 mod sony_shortcuts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,7 +28,7 @@ pub enum Status {
     Unknown,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Meaning {
     pub status: Status,
     pub fields: Vec<(String, String)>,
@@ -463,6 +463,10 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         scope.model == "ILCE-1M2" && scope.file_version == "4.00" && scope.layout == records::A1II;
     let memory = scope.section != 0;
     let aligned = scope.matches_body();
+    if aligned && (scope.section > 40 || r.data.len() != usize::from(r.size) * usize::from(r.count))
+    {
+        return None;
+    }
     let tentative = aligned && sony_reference::aligned_id(r.id).is_none();
     let id = if aligned {
         sony_reference::aligned_id(r.id).or_else(|| sony_reference::structural_candidate(r.id))?
@@ -507,6 +511,9 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
         let options = &REFERENCE.tables[rule.table];
         let mut known = true;
         let value = match number {
+            Some(0) if aligned && matches!(r.id, 0x16ba..=0x16be) => {
+                "Initial or unticked (secondary copy)".into()
+            }
             Some(n) => match options.iter().find(|v| v.0 == n) {
                 Some((_, label)) => label.clone(),
                 None if aligned && options.is_empty() => format!("Raw signed value {n}"),
@@ -562,7 +569,7 @@ fn reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
             vec![]
         },
         source: if tentative {
-            "Possible assignment from a unique matching run of record IDs and shapes in the α1 II definition. These common payloads do not independently identify the control or its value.".into()
+            "Candidate from the ordered global and memory layout and the α1 II settings definition. The reference value needs an independent α7R VI menu observation.".into()
         } else {
             REFERENCE.source.clone()
         },
@@ -641,6 +648,7 @@ pub(super) fn meaning(
         .or_else(|| sony_reference::observed_menu(scope, record))
         .or_else(|| sony_reference::from_published_profile(scope, record))
         .or(memory_match)
+        .or_else(|| sony_reference::memory_scalar(scope, record))
         .or_else(|| sony_reference::array_reference(scope, record))
         .or_else(|| reference(scope, record))
         .unwrap_or_default()

@@ -108,6 +108,65 @@ def memory_signatures(sections):
     return result
 
 
+def verify_additional_families(old, new):
+    """Recheck short, independently anchored runs and the ordinals between them."""
+    old_layout, new_layout = inventory(old), inventory(new)
+
+    def span(layout, lo, hi):
+        return [(i, shape) for i, shape in layout if lo <= i <= hi]
+
+    def aligned_run(lo, hi, start):
+        actual = span(new_layout, lo, hi)
+        expected = span(old_layout, start, start + hi - lo)
+        if [(i - lo, s) for i, s in actual] != [(i - start, s) for i, s in expected]:
+            raise ValueError(f"Joint global/MR shape changed at {lo:#06x}")
+
+    # Three adjacent USB-measured stabilization controls, three measured
+    # interval controls, and the named movie MR frame rates bound these.
+    ranges = [(0x030b, 0x0316, 0x02f4), (0x0c45, 0x0c59, 0x0c2d),
+              (0x13ee, 0x142e, 0x1315), (0x1454, 0x146a, 0x1393),
+              (0x18bc, 0x18c8, 0x1903)]
+    for run in ranges + [(0x1430, 0x1452, 0x1363), (0x16c0, 0x16ef, 0x16c4),
+                         (0x170f, 0x1732, 0x170f), (0x1874, 0x188c, 0x18b7),
+                         (0x1897, 0x18ba, 0x18dc), (0x18b6, 0x18cd, 0x18fd)]:
+        aligned_run(*run)
+
+    # These bounded spans contain the same number of records, in exactly
+    # the same joint global/MR shape order, even where the numeric gaps differ.
+    for new_lo, new_hi, old_lo, old_hi, pairs in [
+        (0x77, 0x10c, 0x77, 0x112, [(0x7d, 0x78), (0xc7, 0xcb)]),
+        (0x0fd6, 0x1034, 0x0f9c, 0x0fdb, [(0x1010, 0x0fbb)]),
+        (0x1277, 0x1387, 0x1199, 0x12ab,
+         [(i, i - (0xee if i < 0x1376 else 0xe8)) for i in range(0x1370, 0x1387)]),
+        (0x13c4, 0x13d7, 0x12e8, 0x12fe, [(0x13cf, 0x12f5), (0x13d3, 0x12f9)]),
+        (0x1602, 0x167a, 0x1539, 0x167b, [(0x1678, 0x1672)]),
+        (0x16ae, 0x16bf, 0x16af, 0x16c3,
+         [(0x16b2, 0x16b2)] + [(i, i+3) for i in range(0x16ba, 0x16c0)]),
+        (0x1733, 0x1873, 0x1733, 0x18b6, [(0x186b, 0x18a6)]),
+    ]:
+        a, b = span(new_layout, new_lo, new_hi), span(old_layout, old_lo, old_hi)
+        if [s for _, s in a] != [s for _, s in b]:
+            raise ValueError(f"Unequal bounded shapes at {new_lo:#06x}")
+        matched = dict((i, j) for (i, _), (j, _) in zip(a, b))
+        if any(matched.get(i) != j for i, j in pairs):
+            raise ValueError(f"Ordinal mismatch at {new_lo:#06x}")
+
+    # Unlike the two axes' frequent center defaults, the three independent
+    # Y values in the published 40 memories distinguish a repeated coordinate.
+    words = [int.from_bytes(r[0x1462][2], "little") for r in new[1:]]
+    if set(words) != {240, 297, 373} or any(
+        r[k] != r[0x1462] for r in new[1:] for k in (0x1412, 0x1414, 0x1416)
+    ):
+        raise ValueError("Missing the Custom 1 coordinate witnesses")
+    for body, start in [(old, 0x1363), (new, 0x1430)]:
+        for j in range(18):
+            key = start + 2*j
+            expected = 320 if j % 6 < 3 else 240
+            if key in body[0] or any(int.from_bytes(m[key][2], "little") != expected for m in body[1:]):
+                raise ValueError("Unexpected scope or axis for registered-area coordinates")
+    return ranges
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("alpha1ii", type=Path)
@@ -142,12 +201,13 @@ def main():
             raise ValueError("unverified candidate lost its unique 19-record neighborhood")
     # XS and XL vary independently across the owner's four menu readouts.
     # The ten contiguous Focus Area Limit flags share this alignment; the
-    # custom-area records after them still have only a structural candidate.
+    # later custom-area runs have separate coordinate evidence.
     flags = range(0x13d8, 0x13eb, 2)
     if any(rows[section][key - delta][:2] != (1, 1) for rows, delta in ((new, 0), (old, 0xd9))
            for section in range(len(rows)) for key in flags):
         raise ValueError("unexpected shape in the anchored focus-area flags")
     ranges.append((0x13d8, 0x13ea, 0x12ff))
+    ranges.extend(verify_additional_families(old, new))
     ranges.sort()
     if any(hi >= next_lo or start + hi - lo >= next_start
            for (lo, hi, start), (next_lo, _, next_start) in zip(ranges, ranges[1:])):

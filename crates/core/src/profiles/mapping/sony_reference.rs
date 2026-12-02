@@ -9,8 +9,10 @@ const RANGES: &[(u16, u16, u16)] = &[
     (0x0018, 0x0076, 0x0018),
     (0x010d, 0x0185, 0x0113),
     (0x01b0, 0x0309, 0x019a),
+    (0x030b, 0x0316, 0x02f4),
     (0x0320, 0x0b82, 0x030b),
     (0x0b8b, 0x0c3f, 0x0b75),
+    (0x0c45, 0x0c59, 0x0c2d),
     (0x0c5c, 0x0cd4, 0x0c46),
     (0x0e18, 0x0fd5, 0x0dde),
     (0x1035, 0x1063, 0x0fdc),
@@ -18,8 +20,11 @@ const RANGES: &[(u16, u16, u16)] = &[
     (0x116d, 0x1276, 0x108f),
     (0x1388, 0x13c3, 0x12ac),
     (0x13d8, 0x13ea, 0x12ff),
+    (0x13ee, 0x142e, 0x1315),
+    (0x1454, 0x146a, 0x1393),
     (0x1545, 0x1601, 0x147c),
     (0x167b, 0x16ad, 0x167c),
+    (0x18bc, 0x18c8, 0x1903),
 ];
 
 pub(super) fn aligned_id(id: u16) -> Option<u16> {
@@ -32,15 +37,73 @@ pub(super) fn aligned_id(id: u16) -> Option<u16> {
     (lo..=hi).contains(&id).then(|| start + (id - lo))
 }
 
-// Unique joint global/memory neighborhoods of at least 19 records, bounded
-// by ordered, corroborated ranges. Both bodies use mostly 0/1 in these runs:
-// shape and menu order give candidates, with no independent payload witness.
+// Bounded candidates from joint global/MR shape, field order and upstream
+// slot proofs. The offline alignment script rechecks these against both
+// public layouts. Repeated defaults alone do not verify a label or value.
 pub(super) fn structural_candidate(id: u16) -> Option<u16> {
     match id {
+        0x007d => Some(0x0078),
+        0x00c7 => Some(0x00cb),
         0x127c..=0x130c => Some(id - 0x00dd),
-        0x13ec..=0x142e => Some(id - 0x00d9),
+        0x1370..=0x1375 => Some(id - 0x00ee),
+        0x1376..=0x1386 => Some(id - 0x00e8),
+        0x13cf | 0x13d3 => Some(id - 0x00da),
+        0x1430..=0x1452 if id.is_multiple_of(2) => Some(id - 0x00cd),
+        0x1678 => Some(0x1672),
+        0x16b2 | 0x1710 | 0x171c | 0x171e | 0x1720..=0x1722 | 0x1724 | 0x1728 | 0x172c | 0x1732 => {
+            Some(id)
+        }
+        0x16ba..=0x16bf => Some(id + 3),
+        0x16ef => Some(0x16f3),
+        0x186b => Some(0x18a6),
+        0x1874 | 0x1885 | 0x1888 => Some(id + 0x43),
+        0x189f => Some(0x18e4),
         _ => None,
     }
+}
+
+pub(in crate::profiles) fn has_memory_menu_evidence(id: u16) -> bool {
+    matches!(
+        id,
+        0x00c7
+            | 0x030e
+            | 0x0310
+            | 0x0312
+            | 0x0314
+            | 0x0316
+            | 0x0c55
+            | 0x0c57
+            | 0x0c59
+            | 0x1010
+            | 0x13ee..=0x146a | 0x16b2 | 0x171c | 0x171e | 0x1874 | 0x1885
+    )
+}
+
+// Independent anchors identify the same single control in both layouts.
+// Only transfer a measured or in-range same-model scalar into a memory.
+pub(super) fn memory_scalar(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
+    if !scope.matches_body()
+        || !(1..=40).contains(&scope.section)
+        || !matches!(r.id, 0x030e | 0x0312 | 0x0314 | 0x0c55 | 0x0c57 | 0x0c59)
+        || r.data.len() != usize::from(r.size) * usize::from(r.count)
+    {
+        return None;
+    }
+    let id = aligned_id(r.id)?;
+    let group = super::BODY
+        .usb_groups
+        .iter()
+        .find(|g| g.ids == [r.id] && g.matches(r))?;
+    let mut m = group.observation(r.data);
+    match m.status {
+        Status::Confirmed => (),
+        Status::Inferred => m.fields[0].1.push_str(" (inferred)"),
+        _ => return None,
+    }
+    m.status = Status::GlobalMatch;
+    m.reference_id = Some(format!("0x{id:04X}"));
+    m.source = "The memory stores its own scalar in a bounded run of the same controls on both bodies. The displayed value follows the α7R VI global measurement or scale.".into();
+    Some(m)
 }
 
 pub(super) fn observed_menu(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> {
@@ -48,6 +111,14 @@ pub(super) fn observed_menu(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> 
         return None;
     }
     let (status, name, value) = match (r.id, r.data) {
+        (0x007d, [0]) => (
+            Status::ProfileInference,
+            "Airplane Mode (stored copy)",
+            "On",
+        ),
+        (0x0417, [0]) => (Status::ProfileInference, "Airplane Mode", "On"),
+        (0x0050, [4]) => (Status::ProfileInference, "Power Save Start Time", "1 Min."),
+        (0x0495, [0]) => (Status::ProfileInference, "Finder Frame Rate", "Standard"),
         (0x0359, [1]) => (Status::Confirmed, "Exposure step", "0.3 EV"),
         (0x02ba, [0]) => (Status::Confirmed, "Movie file numbering", "Series"),
         (0x02bb, [3]) => (Status::Confirmed, "Movie file name format", "Date + Title"),
@@ -80,6 +151,8 @@ pub(super) fn observed_menu(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning> 
     };
     let source = if status == Status::Confirmed {
         "Owner's α7R VI menu readout and the aligned record in the same export."
+    } else if matches!(r.id, 0x0050 | 0x007d | 0x0417 | 0x0495) {
+        PUBLIC
     } else {
         "The five readouts on the owner's shooting touch panel match this ordered set of α1 II reference fields. The two swipe directions have not varied independently."
     };
@@ -101,7 +174,8 @@ pub(super) fn array_reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning
     if !scope.matches_body_global() || r.data.len() != usize::from(r.size) * usize::from(r.count) {
         return None;
     }
-    let old = aligned_id(r.id)?;
+    let candidate = structural_candidate(r.id);
+    let old = aligned_id(r.id).or(candidate)?;
     let rule = REFERENCE
         .rules
         .get(&(false, old, r.size, r.count))?
@@ -121,7 +195,7 @@ pub(super) fn array_reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning
         ));
     };
     match (r.id, r.size, r.count) {
-        (0x0c1b | 0x0c1f | 0x0c2b | 0x0eba | 0x0ebe | 0x0ec2 | 0x0ec6 | 0x0eca, 1, 4) => {
+        (0x0c1b | 0x0c1f | 0x0c2b | 0x0c51 | 0x0eba | 0x0ebe | 0x0ec2 | 0x0ec6 | 0x0eca, 1, 4) => {
             for (i, &byte) in r.data.iter().enumerate() {
                 let slot = if i == 3 {
                     "Working copy".into()
@@ -138,9 +212,12 @@ pub(super) fn array_reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning
                 );
             }
         }
-        (0x0b8b, 1, 6) | (0x167b | 0x16a0, 256, 6) | (0x1681 | 0x1687 | 0x168d | 0x1693, 4, 6) => {
+        (0x0b8b | 0x16ef, 1, 6)
+        | (0x167b | 0x16a0, 256, 6)
+        | (0x1681 | 0x1687 | 0x168d | 0x1693 | 0x172c | 0x1732, 4, 6) => {
             for (i, bytes) in r.data.chunks_exact(r.size.into()).enumerate() {
                 let value = match r.size {
+                    1 if r.id == 0x16ef => Some(format!("Stored code {}", bytes[0])),
                     1 => match bytes[0] {
                         0 => Some("Empty".into()),
                         1 => Some("Registered".into()),
@@ -160,6 +237,15 @@ pub(super) fn array_reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning
                     }
                 };
                 add(format!("{} · slot {}", rule.name, i + 1), value, bytes);
+            }
+        }
+        (0x1888, 1, 4) => {
+            for (index, byte) in r.data.iter().enumerate() {
+                add(
+                    format!("{} · element {}", rule.name, index + 1),
+                    Some(format!("Stored code {byte}")),
+                    &[*byte],
+                );
             }
         }
         (0x159d | 0x1601, 4, 100) => {
@@ -194,17 +280,28 @@ pub(super) fn array_reference(scope: Scope<'_>, r: Record<'_>) -> Option<Meaning
         }
         _ => return None,
     }
+    if candidate.is_some() {
+        for level in &mut field_statuses {
+            if *level == Status::Reference {
+                *level = Status::Candidate;
+            }
+        }
+    }
     Some(Meaning {
-        status: if field_statuses.iter().all(|&s| s == Status::Unknown) {
+        status: if candidate.is_some() || field_statuses.iter().all(|&s| s == Status::Unknown) {
             Status::Candidate
         } else {
             Status::Reference
         },
         fields,
-        source: REFERENCE.source.clone(),
+        source: if candidate.is_some() {
+            "Ordered global and MR shapes match this multi-slot table in the upstream reference. Slot meanings remain provisional on the 7RM6.".into()
+        } else {
+            REFERENCE.source.clone()
+        },
         conflict: None,
         reference_id: Some(format!("0x{old:04X}")),
-        field_statuses: if field_statuses.contains(&Status::Unknown) {
+        field_statuses: if candidate.is_some() || field_statuses.contains(&Status::Unknown) {
             field_statuses
         } else {
             vec![]
@@ -263,23 +360,45 @@ pub(super) fn from_published_profile(scope: Scope<'_>, r: Record<'_>) -> Option<
                 if title.is_empty() { "—" } else { title }.into(),
             )]
         }
-        (0x0ca0, 4, 7) => {
+        (0x0ca0 | 0x0ca7 | 0x0cae | 0x0cb5 | 0x0cbc | 0x0cc3, 4, 7) if r.data.len() == 28 => {
             let mut fields = Vec::new();
+            let mut field_statuses = Vec::new();
             for (index, bytes) in r.data.chunks_exact(4).enumerate() {
                 let value = u32::from_le_bytes(bytes.try_into().ok()?);
                 let rule = rules.iter().find(|v| v.index == Some(index as u16))?;
-                let label = published_shortcut(r.id, value)
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| {
-                        REFERENCE.tables[rule.table]
-                            .iter()
-                            .find(|(v, _)| *v == i64::from(value))
-                            .map(|(_, name)| format!("{name} (α1 II reference)"))
-                            .unwrap_or_else(|| format!("Unmapped shortcut (0x{value:04X})"))
-                    });
+                let (label, status) = if value == 2 {
+                    ("(empty)".into(), Status::ProfileInference)
+                } else if let Some(label) = published_shortcut(0x0ca0, value) {
+                    (label.into(), Status::ProfileInference)
+                } else if let Some((_, label)) = REFERENCE.tables[rule.table]
+                    .iter()
+                    .find(|(n, _)| *n == i64::from(value))
+                {
+                    (format!("{label} (α1 II reference)"), Status::Reference)
+                } else {
+                    (
+                        format!("Unmapped shortcut (0x{value:04X})"),
+                        Status::Unknown,
+                    )
+                };
                 fields.push((rule.name.clone(), label));
+                field_statuses.push(status);
             }
-            fields
+            let status = if field_statuses.contains(&Status::ProfileInference) {
+                Status::ProfileInference
+            } else if field_statuses.contains(&Status::Reference) {
+                Status::Reference
+            } else {
+                Status::Candidate
+            };
+            return Some(Meaning {
+                status,
+                fields,
+                field_statuses,
+                source: PUBLIC.into(),
+                reference_id: Some(format!("0x{old:04X}")),
+                ..Meaning::default()
+            });
         }
         (id, 4, 1) => {
             let value = u32::from_le_bytes(r.data.try_into().ok()?);
@@ -451,6 +570,118 @@ mod tests {
     }
 
     #[test]
+    fn bounded_runs_check_section_shape_value_and_evidence() {
+        let row = Record {
+            id: 0x0310,
+            size: 1,
+            count: 1,
+            data: &[2],
+            offset: 0,
+        };
+        for section in [0, 1, 40] {
+            let m = reference(scope(section), row).unwrap();
+            assert_eq!(m.status, Status::Reference);
+            assert_eq!(m.fields[0].1, "Active");
+            let invalid = reference(
+                scope(section),
+                Record {
+                    data: &[255],
+                    ..row
+                },
+            )
+            .unwrap();
+            assert_eq!(invalid.field_statuses, [Status::Unknown]);
+        }
+        assert!(reference(scope(41), row).is_none());
+        assert!(reference(scope(1), Record { data: &[], ..row }).is_none());
+        let word = Record {
+            id: 0x1462,
+            size: 4,
+            data: &297i32.to_le_bytes(),
+            ..row
+        };
+        assert!(reference(scope(0), word).is_none());
+        let y = reference(scope(2), word).unwrap();
+        assert_eq!(y.reference_id.as_deref(), Some("0x13A1"));
+        assert!(y.fields[0].1.contains("297"));
+        let orientation = reference(scope(2), Record { id: 0x1430, ..word }).unwrap();
+        assert_eq!(orientation.status, Status::Candidate);
+        let interval = Record {
+            id: 0x0c55,
+            size: 4,
+            data: &3i32.to_le_bytes(),
+            ..row
+        };
+        let m = memory_scalar(scope(2), interval).unwrap();
+        assert_eq!(m.status, Status::GlobalMatch);
+        assert_eq!(m.fields[0].1, "3 s (inferred)");
+        assert!(memory_scalar(scope(0), interval).is_none());
+        assert!(
+            memory_scalar(
+                scope(2),
+                Record {
+                    data: &99i32.to_le_bytes(),
+                    ..interval
+                }
+            )
+            .is_none()
+        );
+        for (id, byte, label) in [
+            (0x0050, 4, "1 Min."),
+            (0x007d, 0, "On"),
+            (0x0417, 0, "On"),
+            (0x0495, 0, "Standard"),
+        ] {
+            let rec = Record {
+                id,
+                data: &[byte],
+                ..row
+            };
+            let m = observed_menu(scope(0), rec).unwrap();
+            assert_eq!(m.fields[0].1, label);
+            assert_eq!(m.status, Status::ProfileInference);
+            assert!(observed_menu(scope(1), rec).is_none());
+            assert!(
+                observed_menu(
+                    scope(0),
+                    Record {
+                        data: &[0xff],
+                        ..rec
+                    }
+                )
+                .is_none()
+            );
+        }
+        let flags = reference(
+            scope(0),
+            Record {
+                id: 0x16ba,
+                data: &[0],
+                ..row
+            },
+        )
+        .unwrap();
+        assert_eq!(flags.status, Status::Candidate);
+        assert!(flags.fields[0].1.contains("Initial or unticked"));
+        let slots = array_reference(
+            scope(0),
+            Record {
+                id: 0x172c,
+                size: 4,
+                count: 6,
+                data: &[0; 24],
+                ..row
+            },
+        )
+        .unwrap();
+        assert_eq!(slots.field_statuses, [Status::Candidate; 6]);
+        assert!(slots.fields[5].0.ends_with("slot 6"));
+        for id in [0x017a, 0x13ec, 0x18bf] {
+            assert!(reference(scope(1), Record { id, ..row }).is_none());
+        }
+    }
+
+    #[test]
     fn common_boolean_neighborhoods_remain_candidates() {
         let r = Record {
             id: 0x1282,
@@ -519,6 +750,23 @@ mod tests {
         assert_eq!(result.fields[0].1, "Shutter Type");
         assert_eq!(result.fields[2].1, "Format (α1 II reference)");
         assert_eq!(result.fields[6].1, "Unmapped shortcut (0xABCDEF)");
+        for id in [0x0ca0, 0x0ca7, 0x0cae, 0x0cb5, 0x0cbc, 0x0cc3] {
+            let page = from_published_profile(scope(0), Record { id, ..r }).unwrap();
+            assert_eq!(page.field_statuses[1], Status::ProfileInference);
+            assert_eq!(page.field_statuses[2], Status::Reference);
+            assert_eq!(page.field_statuses[6], Status::Unknown);
+            assert!(
+                from_published_profile(
+                    scope(0),
+                    Record {
+                        id,
+                        data: &bytes[..24],
+                        ..r
+                    }
+                )
+                .is_none()
+            );
+        }
         assert!(from_published_profile(scope(1), r).is_none());
         assert!(
             from_published_profile(

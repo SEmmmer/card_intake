@@ -37,7 +37,7 @@ window.mountSonyModeDial = function (api) {
     return { slot, title: title || "", fields: record?.fields || [], matches: record?.matches || {},
       estimated_position: record?.estimated_position || false, observation:record?.observation ||
         (api.medium() === "sq" && api.menu()?.other_banks_unregistered ? { registered:false } : undefined),
-      focus_area_limits:record?.focus_area_limits || [] };
+      focus_area_limits:record?.focus_area_limits || [], menu_readings:record?.menu_readings || [] };
   }
   function name(value) {
     const mr = memory(value);

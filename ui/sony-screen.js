@@ -468,11 +468,12 @@ window.mountSonyScreen = function (host, api) {
     return options;
   }
   function evidence(item) {
-    if (dial.memory()) return [];
     if (!item.records && !item.controls && !item.localNames) return [];
     indexReadings();
-    const rows = (item.records || []).flatMap(id => byId.get(id) || []);
-    for (const name of [...(item.controls || []), ...(item.localNames || [])]) {
+    const mr = dial.memory();
+    const rows = mr ? mr.menu_readings.filter(r => item.records?.includes(r.id)) :
+      (item.records || []).flatMap(id => byId.get(id) || []);
+    for (const name of mr ? [] : [...(item.controls || []), ...(item.localNames || [])]) {
       for (const r of byName.get(name.toLowerCase()) || []) {
         const measured = api.control(name)?.value;
         if (r.origin === "conflict" || measured !== r.fields[0][1]) rows.push({ ...r, measured });
@@ -514,9 +515,10 @@ window.mountSonyScreen = function (host, api) {
     if (item.memoryPreview) return memoryRows(dial.memory());
     if (item.recordsToShow) return item.recordsToShow.flatMap(r => r.fields.map(([n,v], i) => {
       const crossBody = v.endsWith(" (α1 II reference)");
-      const unknown = r.field_statuses?.[i] === "unknown";
+      const level = r.field_statuses?.[i];
       return { name:[n,controlName(n)], reading:crossBody ? v.slice(0,-" (α1 II reference)".length) : v, crossBody,
-        origin:unknown ? "unknown" : crossBody ? "reference" : item.origin, recordId:r.id, measured:r.measured };
+        origin:crossBody ? "reference" : ({unknown:"unknown", reference:"reference", candidate:"unverified",
+          profile_inference:"same_model", confirmed:"camera"}[level] || item.origin), recordId:r.id, measured:r.measured };
     }));
     if (item.children) return item.children;
     if (item.control || item.note) return [];
