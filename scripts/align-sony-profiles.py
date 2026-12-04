@@ -128,8 +128,25 @@ def verify_additional_families(old, new):
               (0x18bc, 0x18c8, 0x1903)]
     for run in ranges + [(0x1430, 0x1452, 0x1363), (0x16c0, 0x16ef, 0x16c4),
                          (0x170f, 0x1732, 0x170f), (0x1874, 0x188c, 0x18b7),
-                         (0x1897, 0x18ba, 0x18dc), (0x18b6, 0x18cd, 0x18fd)]:
+                         (0x1897, 0x18ba, 0x18dc), (0x18b6, 0x18cd, 0x18fd),
+                         (0x1480, 0x148b, 0x13ee), (0x148d, 0x14a3, 0x13fd),
+                         (0x153d, 0x1544, 0x1472)]:
         aligned_run(*run)
+
+    # The twelve Drive Mode Limit ticks follow the run that starts at the custom white
+    # balance size, which USB changes located at 0x1480. They are 0 or 1 in every section
+    # of both bodies. Nothing lies between the aspect marker records and the verified run
+    # after them, and both of their level slots hold the same uncommon default.
+    ticks = range(0x148d, 0x14a4, 2)
+    if any(rows[key - shift][2] not in (bytes(1), bytes([1]))
+           for body, shift in ((new, 0), (old, 0x90)) for rows in body for key in ticks
+           if key - shift in rows):
+        raise ValueError("Unexpected value among the Drive Mode Limit ticks")
+    if span(new_layout, 0x14a4, 0x153b) or span(old_layout, 0x147a, 0x147b):
+        raise ValueError("Unexpected records beside the aspect markers")
+    if any(body[0][key][2] != bytes([12])
+           for body, keys in ((new, (0x1541, 0x1544)), (old, (0x1476, 0x1479))) for key in keys):
+        raise ValueError("Missing the aspect marker level witnesses")
 
     # These bounded spans contain the same number of records, in exactly
     # the same joint global/MR shape order, even where the numeric gaps differ.

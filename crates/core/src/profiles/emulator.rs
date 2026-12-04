@@ -192,10 +192,20 @@ pub fn open(root: &Path, base: &Base) -> Result<Menu, String> {
     let (profile, bytes, path) = base_file(root, base)?;
     let doc = records::parse(&bytes)?;
     let global = library::scope(&profile, &doc, 0);
-    let controls = mapping::editor::bindings(global, &doc.sections[0], bytes[56] == 0)?
+    let mut controls: Vec<_> = mapping::editor::bindings(global, &doc.sections[0], bytes[56] == 0)?
         .into_iter()
         .map(|b| b.control)
         .collect();
+    // The selector switches the whole camera; the header says which system it is on.
+    if let Some(system) = ["NTSC", "PAL"].get(usize::from(bytes[56])) {
+        controls.push(mapping::editor::Control {
+            name: "Video system".into(),
+            value: (*system).into(),
+            choices: Vec::new(),
+            range: None,
+            text_limit: None,
+        });
+    }
     let (local, mapping_notice) = match mapping::LocalMap::load(root) {
         Ok(map) => (Some(map), None),
         Err(error) => (None, Some(error)),

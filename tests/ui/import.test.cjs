@@ -596,6 +596,32 @@ test('focus limits use the selected memory and omit tracking on movie and S&Q pa
   assert.equal(a.$('#emu-count').textContent,'0');
 });
 
+test('menu actions are camera-only, the video system is read and bounded candidates wait for confirmation', async t => {
+  const base={id:'saved',key:'camera',digest:'gaps',label:'Gaps',changes:[]};
+  const tick=(id,name,value)=>({id,origin:'unverified',field_statuses:['candidate'],fields:[['Drive Mode Limit: '+name,value]]});
+  const a=await app(t,true,{emulator:{saved_profile_edits:async()=>[base],
+    open_profile_emulator:async()=>({versions:[base],memories:[],
+      controls:[{name:'Video system',value:'PAL',choices:[],range:null,text_limit:null}],
+      readings:[tick(0x148D,'Single Shooting','Allowed (ticked)'),tick(0x149B,'Cont. Bracket','Excluded')]})}});
+  a.$('#tab-profiles').click();await settle();a.$('#emulator-tab').click();await settle();
+  const results=()=>Array.from(a.window.document.querySelectorAll('#emu-screen [data-area=result]'));
+  const shown=(query,name)=>{
+    a.type('#emu-search',query);
+    return results().find(r=>r.querySelector('span').textContent.endsWith(name)).querySelector('b').textContent;
+  };
+  assert.equal(shown('NTSC/PAL Selector','NTSC/PAL选择器'),'PAL');
+  for (const [query,name] of [['Sort Item','排序项目'],['Delete All','全部删除'],['SSID/PW Reset','SSID/密码复位'],
+    ['Reset Network Set.','复位网络设置'],['Disp Specified Time Img.','显示指定时日的影像']])
+    assert.equal(shown(query,name),'机身操作');
+  assert.equal(shown('Drive Mode Limit','拍摄模式限制'),'参考');
+  a.type('#emu-search','');a.$('#emu-gaps').click();
+  const gaps=results().map(r=>r.querySelector('span').textContent);
+  assert.ok(gaps.some(text=>text.includes('拍摄模式限制')&&text.endsWith('待核实')));
+  assert.ok(gaps.some(text=>text.endsWith('自动更新')));
+  assert.ok(!gaps.some(text=>/排序项目|复位网络设置|NTSC\/PAL选择器/.test(text)));
+  assert.equal(a.$('#emu-count').textContent,'0');
+});
+
 test('custom assignments keep their body positions, Fn cell addresses and shooting banks', async t => {
   const base={id:'keys',key:'body',digest:'fixture',label:'Studio',changes:[]};
   const reading=(id,n,v,origin='reference')=>({id,origin,fields:[[n,v]]});

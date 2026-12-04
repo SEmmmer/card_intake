@@ -49,6 +49,8 @@ pub(super) fn structural_candidate(id: u16) -> Option<u16> {
         0x1376..=0x1386 => Some(id - 0x00e8),
         0x13cf | 0x13d3 => Some(id - 0x00da),
         0x1430..=0x1452 if id.is_multiple_of(2) => Some(id - 0x00cd),
+        0x148d..=0x14a3 if !id.is_multiple_of(2) => Some(id - 0x0090),
+        0x153d | 0x153f | 0x1541 | 0x1543 | 0x1544 => Some(id - 0x00cb),
         0x1678 => Some(0x1672),
         0x16b2 | 0x1710 | 0x171c | 0x171e | 0x1720..=0x1722 | 0x1724 | 0x1728 | 0x172c | 0x1732 => {
             Some(id)
@@ -679,6 +681,40 @@ mod tests {
         for id in [0x017a, 0x13ec, 0x18bf] {
             assert!(reference(scope(1), Record { id, ..row }).is_none());
         }
+    }
+
+    #[test]
+    fn drive_mode_ticks_and_aspect_markers_are_candidates_beside_their_anchors() {
+        let tick = Record {
+            id: 0x1497,
+            size: 1,
+            count: 1,
+            data: &[1],
+            offset: 0,
+        };
+        assert!(aligned_id(tick.id).is_none());
+        let excluded = reference(scope(0), tick).unwrap();
+        assert_eq!(excluded.status, Status::Candidate);
+        assert_eq!(excluded.reference_id.as_deref(), Some("0x1407"));
+        assert_eq!(
+            excluded.fields,
+            [(
+                "Drive Mode Limit: Self-timer (Single)".to_owned(),
+                "Excluded".to_owned()
+            )]
+        );
+        assert!(reference(scope(0), Record { id: 0x1498, ..tick }).is_none());
+        let level = Record {
+            id: 0x1544,
+            data: &[12],
+            ..tick
+        };
+        let level = reference(scope(0), level).unwrap();
+        assert_eq!(level.status, Status::Candidate);
+        assert_eq!(
+            level.fields,
+            [("Aspect Marker Level (Playback)".to_owned(), "12".to_owned())]
+        );
     }
 
     #[test]
