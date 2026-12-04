@@ -218,7 +218,9 @@ cargo run -p card_intake_core --example deliver_temp -- <shoot> <finished photos
 
 **Profile mapping checks.** Both only read the exported `CAMSET` files they are given. `python scripts/align-sony-profiles.py <α1 II export> <α7R VI export>` reproduces the reference ranges in `crates/core/src/profiles/mapping/sony_reference.rs` from the two published exports, which it checks by SHA-256; with `--memory-signatures <file>` it also writes the data kept in `ilce-7rm6-memory.json`. `python scripts/audit-sony-corpus.py <baseline.DAT> <files or folders> --output census.json` counts how many distinct values each record takes across α7R VI exports, without keeping the values.
 
-**The demo.** `prototype/card-intake.html` is the app's page with a demo backend, so it opens in any browser with sample data. After changing anything in `ui` or `prototype/demo-backend.js`, run `node prototype/build-demo.cjs`; a test fails when the demo is out of date.
+**The page.** The app's page loads nothing from the network. Its fonts are in `ui/fonts`, and the content security policy in `apps/desktop/tauri.conf.json` allows only the app's own files, inline styles, `data:` thumbnails and its own commands.
+
+**The demo.** `prototype/card-intake.html` is the app's page with a demo backend, so it opens in any browser with sample data. It takes its fonts from `ui/fonts` beside it. After changing anything in `ui` or `prototype/demo-backend.js`, run `node prototype/build-demo.cjs`; a test fails when the demo is out of date.
 
 **Where things are kept.** `settings.json`, `ledger.json` (registered cards, their health readings and the last 100 imports) and this computer's `shutter.sqlite` are in `%APPDATA%\io.github.semmmer.cardintake\` (`~/Library/Application Support/io.github.semmmer.cardintake/` on macOS). `CARD_INTAKE_NAS`, `CARD_INTAKE_EXIFTOOL` and `CARD_INTAKE_SMARTCTL` override the NAS path and the tools' locations.
 

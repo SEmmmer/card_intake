@@ -4,6 +4,9 @@
   `cargo test --workspace`, `npm test --prefix tests/ui` (`npm ci --prefix tests/ui` once).
   After changing anything in `ui/` or `prototype/demo-backend.js`, run
   `node prototype/build-demo.cjs`.
+- The app's page runs under the content security policy in `apps/desktop/tauri.conf.json`:
+  no remote URLs, inline event handlers, `eval` or injected `<script>`. The UI tests
+  don't enforce it, so check such a change in the app itself.
 - Build after every fix. Use `pwsh scripts/install-windows.ps1` for every Windows
   release build so the new version is installed on this PC. Run it in the background
   and verify installation finishes. The script closes an idle Card Intake immediately.

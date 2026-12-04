@@ -1,7 +1,7 @@
 // Builds prototype/card-intake.html: the app's own page (ui/index.html, with the scripts
 // and stylesheet beside it in ui/) with the demo backend (prototype/demo-backend.js) in
-// front of it, so it opens in any browser with sample data. Run it after changing any of
-// those files:
+// front of it, so it opens in any browser with sample data. The demo takes its fonts from
+// ui/fonts, beside it in this repository. Run it after changing any of those files:
 //
 //   node prototype/build-demo.cjs
 //
@@ -24,6 +24,7 @@ function build() {
   if (!page.startsWith('<!DOCTYPE html>\n')) throw new Error('ui/index.html should start with <!DOCTYPE html>');
   return '<!DOCTYPE html>\n' + notice +
     page.slice('<!DOCTYPE html>\n'.length, at).replace('<title>Card Intake</title>', '<title>Card Intake demo</title>')
+      .replace('<link rel="stylesheet" href="fonts/fonts.css">', '<link rel="stylesheet" href="../ui/fonts/fonts.css">')
       .replace('<link rel="stylesheet" href="sony-emulator.css">', () => '<style>\n' + read(path.join(ROOT, 'ui/sony-emulator.css')) + '</style>')
       .replace(/<script src="(sony-menu|sony-mode-dial|sony-customize|sony-screen|sony-emulator|profile-page)\.js"><\/script>/g, (_, name) =>
         '<script>\n' + read(path.join(ROOT, 'ui', name + '.js')).trimEnd() + '\n</script>') +
