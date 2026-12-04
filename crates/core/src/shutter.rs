@@ -144,7 +144,7 @@ impl ShutterDb {
     }
 
     /// Adds the photos of one read (a card, a folder), leaving out counts the camera
-    /// can't have made; see [`implausible`]. Returns how many were left out.
+    /// can't have made; see `implausible_with_history`. Returns how many were left out.
     pub fn add_read(&mut self, samples: &[ShutterSample]) -> usize {
         let (read, left_out) = self.read(samples);
         self.merge(&read);
@@ -301,10 +301,6 @@ impl ShutterDb {
         }
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.cameras.is_empty() && self.folders.is_empty()
-    }
-
     /// Reads a JSON database written by an older Card Intake, or an empty one when the
     /// file doesn't exist.
     pub fn load_json(path: &Path) -> io::Result<Self> {
@@ -415,14 +411,6 @@ impl MyCameras {
             || (serial.is_none() && internal.is_none() && has(&self.serials, ""))
     }
 
-    /// Whether any of the cameras is this model, whatever its serial number.
-    pub fn has_model(&self, model: &str) -> bool {
-        self.serials
-            .iter()
-            .chain(&self.internals)
-            .any(|(m, _)| m.eq_ignore_ascii_case(model))
-    }
-
     pub fn owns_camera(&self, camera: &CameraHistory) -> bool {
         self.owns(
             &camera.model,
@@ -450,10 +438,6 @@ fn reachable(a: &ShutterSample, b: &ShutterSample) -> bool {
 /// A count never goes down, so keep the longest consistent run. Sony's guessed
 /// layout also needs another, nearby count: an isolated last photo can otherwise
 /// extend that run by any plausible number of frames over a long gap.
-pub fn implausible(samples: &[ShutterSample]) -> BTreeSet<usize> {
-    implausible_with_history(samples, &ShutterDb::default())
-}
-
 fn implausible_with_history(samples: &[ShutterSample], history: &ShutterDb) -> BTreeSet<usize> {
     // Photos without the serial number belong to the camera with the same internal one.
     let serials: BTreeMap<(&str, &str), &str> = history
@@ -835,6 +819,10 @@ pub fn read_folders(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn implausible(samples: &[ShutterSample]) -> BTreeSet<usize> {
+        implausible_with_history(samples, &ShutterDb::default())
+    }
 
     fn at(s: &str) -> NaiveDateTime {
         NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M").unwrap()

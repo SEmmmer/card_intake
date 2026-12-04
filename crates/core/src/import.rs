@@ -607,9 +607,9 @@ impl<P: FnMut(ImportProgress)> Shared<P> {
     }
 }
 
-/// The production entry point requires an existing network destination. Local
-/// fixtures exercise the same copy engine in the tests below.
-pub fn import_card(
+/// [`import_card_with_recovery`] without a card-ready step, for the tests below.
+#[cfg(test)]
+fn import_card(
     request: &ImportRequest,
     exiftool: Option<&Path>,
     cancel: &AtomicBool,

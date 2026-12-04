@@ -1,7 +1,6 @@
 //! Shared logic for Card Intake, used by the desktop app.
 
 pub mod backup;
-pub mod camera_wifi;
 pub mod cameras;
 pub mod card_details;
 pub mod copies;

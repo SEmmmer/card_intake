@@ -338,11 +338,6 @@ impl Ledger {
         self.cards.len() != before
     }
 
-    /// The key of the record this card belongs to, without recording anything.
-    pub fn card_key(&self, seen: &CardSighting) -> Option<String> {
-        self.find_card(seen).map(|i| self.cards[i].id.clone())
-    }
-
     /// The key of the card that has this volume ID now.
     pub fn card_key_for_volume(&self, volume_id: &str) -> Option<String> {
         self.cards
@@ -1099,10 +1094,6 @@ mod tests {
         assert_eq!((merged.insertions, merged.formats), (2, 1));
         assert_eq!(
             ledger.card_key_for_volume("CURRENT").as_deref(),
-            Some("OLD")
-        );
-        assert_eq!(
-            ledger.card_key(&sd("CURRENT", None)).as_deref(),
             Some("OLD")
         );
 

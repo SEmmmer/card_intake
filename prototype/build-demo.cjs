@@ -1,6 +1,7 @@
-// Builds prototype/card-intake.html: the app's own page (ui/index.html) with the demo
-// backend (prototype/demo-backend.js) in front of it, so it opens in any browser with
-// sample data. Run it after changing either file:
+// Builds prototype/card-intake.html: the app's own page (ui/index.html, with the scripts
+// and stylesheet beside it in ui/) with the demo backend (prototype/demo-backend.js) in
+// front of it, so it opens in any browser with sample data. Run it after changing any of
+// those files:
 //
 //   node prototype/build-demo.cjs
 //
@@ -18,7 +19,7 @@ function build() {
   const app = '\n<script>\n';
   const at = page.indexOf(app);
   if (at < 0 || page.indexOf(app, at + 1) >= 0) throw new Error('ui/index.html should have exactly one inline <script>');
-  const notice = '<!-- Card Intake demo. Generated from ui/index.html and prototype/demo-backend.js by ' +
+  const notice = '<!-- Card Intake demo. Generated from ui/ and prototype/demo-backend.js by ' +
     'prototype/build-demo.cjs: edit those, then run node prototype/build-demo.cjs. -->\n';
   if (!page.startsWith('<!DOCTYPE html>\n')) throw new Error('ui/index.html should start with <!DOCTYPE html>');
   return '<!DOCTYPE html>\n' + notice +

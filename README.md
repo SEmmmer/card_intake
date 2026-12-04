@@ -4,7 +4,7 @@ Import camera cards to a NAS, or to this computer on trips, one folder per shoot
 
 Built for this workflow: Sony ARW → NAS over 10 GbE → Lightroom Classic (+ DxO PureRAW, Pixel Cake) → finished JPEGs in Immich.
 
-> Status: built and tested on Windows; the import engine is shared with macOS. Real NAS transfers, physical ejection and the Lightroom plug-in still need end-to-end validation with configured hardware and Lightroom.
+> Status: built on Windows and in regular use there with a NAS, card readers and Lightroom Classic; the import engine is shared with macOS. The macOS app still needs end-to-end validation with configured hardware and Lightroom.
 
 ## What it does
 
@@ -176,7 +176,7 @@ For a formatted SD card, **Choose existing card…** on the new card or select a
 
 **Camera notes.**
 
-- **Sony**: `ShutterCount` is the mechanical count. ExifTool defines no electronic counter, so that stays **Not reported**. The α7R VI's 500,000 is an unconfirmed life expectancy reference.
+- **Sony**: `ShutterCount` is the mechanical count. ExifTool defines no electronic counter, so none is shown. The α7R VI's 500,000 is an unconfirmed life expectancy reference.
 - **Nikon Z 9**: its shutter is electronic only, so the app charts `ShutterCount` as **Electronic shutter count** and shows no life percentage. Reading a real Z 9 card hasn't been tested.
 - **Nikon Zf**: the mechanical count is charted against Nikon's 200,000 cycles, and the rest of `ShutterCount` is shown as **Electronic**.
 - **Hasselblad X2D II 100C**: `.3FR` raws; ExifTool 13.59 finds no shutter count in them.
@@ -191,6 +191,7 @@ cargo run -p card_intake_desktop                        # the app
 cargo test --workspace                                  # Rust tests
 npm ci --prefix tests/ui                                # once
 npm test --prefix tests/ui                              # the page and the Lightroom plug-in (Node.js)
+cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
@@ -215,7 +216,9 @@ cargo run -p card_intake_core --example rate_card -- E:\ <temp folder> <exiftool
 cargo run -p card_intake_core --example deliver_temp -- <shoot> <finished photos> <exiftool>  # a real delivery, in system temp only
 ```
 
-**The demo.** `prototype/card-intake.html` is the app's page with a demo backend, so it opens in any browser with sample data. After changing `ui/index.html`, run `node prototype/build-demo.cjs`; a test fails when the demo is out of date.
+**Profile mapping checks.** Both only read the exported `CAMSET` files they are given. `python scripts/align-sony-profiles.py <α1 II export> <α7R VI export>` reproduces the reference ranges in `crates/core/src/profiles/mapping/sony_reference.rs` from the two published exports, which it checks by SHA-256; with `--memory-signatures <file>` it also writes the data kept in `ilce-7rm6-memory.json`. `python scripts/audit-sony-corpus.py <baseline.DAT> <files or folders> --output census.json` counts how many distinct values each record takes across α7R VI exports, without keeping the values.
+
+**The demo.** `prototype/card-intake.html` is the app's page with a demo backend, so it opens in any browser with sample data. After changing anything in `ui` or `prototype/demo-backend.js`, run `node prototype/build-demo.cjs`; a test fails when the demo is out of date.
 
 **Where things are kept.** `settings.json`, `ledger.json` (registered cards, their health readings and the last 100 imports) and this computer's `shutter.sqlite` are in `%APPDATA%\io.github.semmmer.cardintake\` (`~/Library/Application Support/io.github.semmmer.cardintake/` on macOS). `CARD_INTAKE_NAS`, `CARD_INTAKE_EXIFTOOL` and `CARD_INTAKE_SMARTCTL` override the NAS path and the tools' locations.
 
@@ -229,3 +232,4 @@ cargo run -p card_intake_core --example deliver_temp -- <shoot> <finished photos
 | `lrplugin/CardIntake.lrplugin` | The Lightroom Classic plug-in |
 | `prototype` | The demo, built from the app's page |
 | `tests/ui` | Tests of the page and the plug-in |
+| `scripts` | The Windows installer script, the ExifTool download, and the Sony profile mapping checks |

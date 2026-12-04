@@ -1,8 +1,9 @@
 # Notes for agents
 
 - Checks: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, `npm test --prefix tests/ui`. After changing `ui/index.html`,
-  run `node prototype/build-demo.cjs`.
+  `cargo test --workspace`, `npm test --prefix tests/ui` (`npm ci --prefix tests/ui` once).
+  After changing anything in `ui/` or `prototype/demo-backend.js`, run
+  `node prototype/build-demo.cjs`.
 - Build after every fix. Use `pwsh scripts/install-windows.ps1` for every Windows
   release build so the new version is installed on this PC. Run it in the background
   and verify installation finishes. The script closes an idle Card Intake immediately.

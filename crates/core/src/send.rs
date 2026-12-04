@@ -216,7 +216,8 @@ fn sibling_key(path: &Path) -> String {
 
 /// `require_network = false` is for temporary test folders. The desktop always
 /// requires a confirmed network share, rechecked before every file.
-pub fn send(
+#[cfg(test)]
+pub(crate) fn send(
     offline: &Path,
     shoots: &[PathBuf],
     drives: &[Target],

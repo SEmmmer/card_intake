@@ -965,7 +965,7 @@ window.mountSonyScreen = function (host, api) {
       "</nav>";
     const inCustomization = stack.some(item => item.custom);
     let pageNumber = inCustomization ? "" : count + " / " + total;
-    let content = "";
+    let content;
     if (node) {
       const kids = children(node);
       let customHtml;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Card Intake demo. Generated from ui/index.html and prototype/demo-backend.js by prototype/build-demo.cjs: edit those, then run node prototype/build-demo.cjs. -->
+<!-- Card Intake demo. Generated from ui/ and prototype/demo-backend.js by prototype/build-demo.cjs: edit those, then run node prototype/build-demo.cjs. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -3401,7 +3401,7 @@ window.mountSonyScreen = function (host, api) {
       "</nav>";
     const inCustomization = stack.some(item => item.custom);
     let pageNumber = inCustomization ? "" : count + " / " + total;
-    let content = "";
+    let content;
     if (node) {
       const kids = children(node);
       let customHtml;

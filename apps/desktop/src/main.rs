@@ -3,7 +3,6 @@
 
 mod alert;
 mod busy;
-mod camera_wifi;
 mod delivery;
 mod ftp;
 mod immich;
@@ -57,11 +56,6 @@ struct AppState {
     /// Readings of cameras not in My Cameras, from cards and NAS photos read since the
     /// app started. Never saved: registering a camera stores its readings.
     new_cameras: Mutex<ShutterDb>,
-    /// Camera Wi-Fi passwords, encrypted with this computer's login.
-    wifi: Mutex<card_intake_core::camera_wifi::Store>,
-    /// Camera Wi-Fi read from cards of models not in My Cameras. Never saved unless a
-    /// camera of the model is registered.
-    held_wifi: Mutex<Vec<camera_wifi::Held>>,
     library: library::LibraryControl,
     delivering: Arc<std::sync::atomic::AtomicBool>,
     /// Serialises starting imports, delivery, backup and Send jobs.
@@ -129,7 +123,6 @@ impl AppState {
         readings.merge(&raw);
         let mine = store.my_cameras().map_err(read)?;
         *new_cameras = readings.split_off_new(&mine);
-        self.settle_wifi(&mine);
         let changed = store
             .add(&readings)
             .map_err(|e| format!("Couldn't save the shutter counts: {e}"))?;
@@ -145,7 +138,6 @@ impl AppState {
                 cameras: store.load().map_err(read)?.views(),
                 new_cameras: new_cameras.views(),
                 shared,
-                wifi: self.wifi_views(),
             },
             left_out,
         ))
@@ -169,8 +161,6 @@ struct CamerasResponse {
     /// kept only until the app closes.
     new_cameras: Vec<CameraView>,
     shared: SharedStatus,
-    /// Camera Wi-Fi SSIDs read from cards, by model. Passwords come only on Show.
-    wifi: Vec<card_intake_core::camera_wifi::WifiView>,
 }
 
 /// The shared shutter count database in the photo share.
@@ -210,8 +200,6 @@ struct CardReport {
     destinations: Vec<DateDestination>,
     offline_destinations: Vec<DateDestination>,
     camera: Option<CameraSummary>,
-    /// What the card's `INFO\WIFI_INF.TXT` gave, without the password.
-    wifi: Option<camera_wifi::CardWifi>,
     profiles: Vec<card_intake_core::profiles::Profile>,
     scan_ms: u128,
 }
@@ -327,7 +315,7 @@ async fn read_card(root: String, state: State<'_, AppState>) -> Result<CardRepor
         .map(Ok)
         .unwrap_or_else(|| state.offline_root())?;
     let control = state.imports.clone();
-    let (mut report, wifi, _busy) = tauri::async_runtime::spawn_blocking(move || {
+    let (mut report, _busy) = tauri::async_runtime::spawn_blocking(move || {
         let _reading = control.reading_card()?;
         if scan::check_card_shows_itself(&root)? {
             log::line(format!(
@@ -337,12 +325,11 @@ async fn read_card(root: String, state: State<'_, AppState>) -> Result<CardRepor
             ));
         }
         let report = build_report(&root, exiftool.as_deref(), nas.as_deref(), Some(&offline))?;
-        Ok::<_, String>((report, card_intake_core::camera_wifi::read_card(&root), job))
+        Ok::<_, String>((report, job))
     })
     .await
     .map_err(|e| e.to_string())??;
 
-    let mut camera_not_mine = false;
     if let Some(camera) = &mut report.camera {
         let settings = state.settings.lock().map_err(|e| e.to_string())?;
         if settings.not_mine().owns(
@@ -350,7 +337,6 @@ async fn read_card(root: String, state: State<'_, AppState>) -> Result<CardRepor
             camera.serial.as_deref(),
             camera.internal_serial.as_deref(),
         ) {
-            camera_not_mine = true;
             camera.shutter_count = None;
             camera.electronic_count = None;
         }
@@ -390,18 +376,6 @@ async fn read_card(root: String, state: State<'_, AppState>) -> Result<CardRepor
         );
     }
     state.save_ledger(&ledger)?;
-    drop(ledger);
-    // A borrowed card or camera's Wi-Fi is never read.
-    let card_not_mine = report.card_key.as_ref().is_some_and(|key| {
-        state
-            .settings
-            .lock()
-            .is_ok_and(|s| s.not_mine_cards.iter().any(|c| &c.key == key))
-    });
-    if !card_not_mine && !camera_not_mine {
-        let card_model = report.camera.as_ref().map(|c| c.model.as_str());
-        report.wifi = state.take_card_wifi(wifi, card_model, chrono::Utc::now());
-    }
     Ok(report)
 }
 
@@ -591,13 +565,6 @@ async fn remove_camera(
             store
                 .remove(&model, serial.as_deref(), internal_serial.as_deref())
                 .map_err(|e| format!("Couldn't remove the camera: {e}"))?;
-            // Its Wi-Fi goes with the last camera of the model.
-            let mine = store
-                .my_cameras()
-                .map_err(|e| format!("Couldn't read My Cameras: {e}"))?;
-            if let Err(e) = state.drop_wifi_unless_mine(&model, &mine) {
-                log::line(e);
-            }
             let mut camera = shutter::MyCameras::default();
             camera.add(&model, serial.as_deref(), internal_serial.as_deref());
             state
@@ -892,7 +859,6 @@ fn build_report(
             .map(|p| destinations::find(p, &files))
             .unwrap_or_default(),
         camera: camera_summary(&files, exiftool),
-        wifi: None,
         scan_ms: started.elapsed().as_millis(),
     })
 }
@@ -1144,20 +1110,6 @@ fn run_cli(args: &[String]) -> Option<i32> {
     Some(0)
 }
 
-/// This computer's camera Wi-Fi passwords. An unreadable file is left alone, and
-/// nothing is saved over it.
-fn open_wifi(local_data: &Path) -> card_intake_core::camera_wifi::Store {
-    let path = local_data.join("camera-wifi.json");
-    card_intake_core::camera_wifi::Store::open(&path).unwrap_or_else(|e| {
-        let reason = format!(
-            "Couldn't read the saved camera Wi-Fi ({}): {e}",
-            path.display()
-        );
-        log::line(&reason);
-        card_intake_core::camera_wifi::Store::unavailable(&path, reason)
-    })
-}
-
 /// The saved cards, imports and settings. A file that can't be read is left as it is.
 fn load_saved(ledger: &Path, settings: &Path) -> Result<(Ledger, Settings), String> {
     let unread = |what: &str, path: &Path, e: std::io::Error| {
@@ -1203,12 +1155,10 @@ fn open_state(app: &tauri::App) -> Result<AppState, String> {
         smartctl: find_smartctl(resource_dir.as_deref()),
         imports: Arc::new(imports::ImportControl::default()),
         pending_path: data_dir.join("pending-import.json"),
-        wifi: Mutex::new(open_wifi(&local_data)),
         local_data,
         pictures: app.path().picture_dir().ok(),
         shutter: Mutex::new(shutter),
         new_cameras: Mutex::new(ShutterDb::default()),
-        held_wifi: Mutex::new(Vec::new()),
         library: library::LibraryControl::default(),
         delivering: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         activity_gate: Mutex::new(()),
@@ -1272,7 +1222,6 @@ fn main() {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                camera_wifi::clear_clipboard_now();
                 let state = window.state::<AppState>();
                 state.library.cancel();
                 if state.imports.is_active() {
@@ -1345,11 +1294,7 @@ fn main() {
             delivery::deliver,
             save_folded,
             delivery::delivery_states,
-            imports::cancel_import,
-            camera_wifi::camera_wifi,
-            camera_wifi::reveal_camera_wifi,
-            camera_wifi::copy_camera_wifi,
-            camera_wifi::forget_camera_wifi
+            imports::cancel_import
         ])
         .build(context)
         .unwrap_or_else(|e| fail_to_start(&format!("The app's window couldn't be opened: {e}")))
@@ -1385,8 +1330,6 @@ mod tests {
             pictures: Some(dir.join("Pictures")),
             shutter: Mutex::new(shutter::Store::in_memory()),
             new_cameras: Mutex::new(ShutterDb::default()),
-            wifi: Mutex::new(open_wifi(dir)),
-            held_wifi: Mutex::new(Vec::new()),
             library: library::LibraryControl::default(),
             delivering: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             activity_gate: Mutex::new(()),
@@ -1423,7 +1366,7 @@ mod tests {
             &state,
         )
         .unwrap();
-        assert!(state.new_cameras.lock().unwrap().is_empty());
+        assert!(state.new_cameras.lock().unwrap().cameras.is_empty());
         let (response, _) = state.update_shutter(&batch, &[sample]).unwrap();
         assert!(response.new_cameras.is_empty());
         assert!(response.cameras.is_empty());
@@ -1513,7 +1456,7 @@ mod tests {
             skip: Vec::new(),
             relay_to: None,
         };
-        let result = card_intake_core::import::import_card(
+        let result = card_intake_core::import::import_to_folder(
             &request,
             None,
             &std::sync::atomic::AtomicBool::new(false),

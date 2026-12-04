@@ -14,7 +14,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use super::mapping::{Meaning, Status};
+pub use super::mapping::Meaning;
 pub use memories::{MemorySummary, MemoryValue};
 const RAW_SECTION: usize = 4096;
 const MAX_DECODE: u64 = 32 * 1024 * 1024;
