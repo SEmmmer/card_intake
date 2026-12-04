@@ -15,3 +15,7 @@
   ```
   git -c core.sshCommand="ssh -i C:/Users/emmmer.SUPERXLB/.ssh/id_ed25519 -o IdentitiesOnly=yes" push ssh://git@ssh.github.com:443/SEmmmer/card_intake.git main
   ```
+
+  A push to the URL leaves `origin/main` where it was, so `git status` overstates how far
+  ahead `main` is. The same command with `fetch` and `main:refs/remotes/origin/main` in
+  place of `push` and `main` brings it up to date.
