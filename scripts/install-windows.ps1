@@ -4,6 +4,7 @@
 #   pwsh scripts/install-windows.ps1 -NoBuild   install the installer built last
 #
 # Needs the Tauri CLI, once: cargo install tauri-cli --version "^2" --locked
+# The installer carries ExifTool: the first build downloads it with fetch-exiftool.ps1.
 #
 # A silent install can't replace the app while it runs. When the installed Card Intake
 # is open, this closes it first, and opens it again afterwards. While it has a job
@@ -63,9 +64,12 @@ function Enter-InstallLock {
 }
 
 if (-not $NoBuild) {
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'apps\desktop\resources\exiftool\exiftool.exe'))) {
+        & (Join-Path $PSScriptRoot 'fetch-exiftool.ps1')
+    }
     Push-Location (Join-Path $root 'apps\desktop')
     try {
-        cargo tauri build --bundles nsis
+        cargo tauri build --bundles nsis --config bundle-exiftool.conf.json
         if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
     } finally {
         Pop-Location

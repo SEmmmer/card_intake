@@ -997,12 +997,13 @@ fn find_smartctl(resource_dir: Option<&Path>) -> Option<PathBuf> {
 ///     card_intake_desktop --health <card>      the card's health log (may ask for admin rights)
 ///     card_intake_desktop --check-nas <path>   the NAS folder check
 ///     card_intake_desktop --shutter <folder>   shutter counts of every photo in a folder
-fn run_cli(args: &[String]) -> Option<i32> {
+fn run_cli(args: &[String], resource_dir: Option<&Path>) -> Option<i32> {
     let (flag, arg) = (args.get(1)?.as_str(), args.get(2));
     let print = |value: serde_json::Result<String>| println!("{}", value.unwrap_or_default());
     match (flag, arg) {
         ("--report", Some(root)) => {
-            match build_report(Path::new(root), find_exiftool(None).as_deref(), None, None) {
+            let exiftool = find_exiftool(resource_dir);
+            match build_report(Path::new(root), exiftool.as_deref(), None, None) {
                 Ok(report) => print(serde_json::to_string_pretty(&report)),
                 Err(e) => {
                     eprintln!("{e}");
@@ -1016,11 +1017,11 @@ fn run_cli(args: &[String]) -> Option<i32> {
             print(serde_json::to_string_pretty(&serde_json::json!({
                 "drive": storage::identify(root),
                 "details": card_details::card_details(root),
-                "health": health::read_health(root, &volume, find_smartctl(None).as_deref()),
+                "health": health::read_health(root, &volume, find_smartctl(resource_dir).as_deref()),
             })));
         }
         ("--shutter", Some(folder)) => {
-            let Some(exiftool) = find_exiftool(None) else {
+            let Some(exiftool) = find_exiftool(resource_dir) else {
                 eprintln!("{}", exiftool_note());
                 return Some(1);
             };
@@ -1058,7 +1059,7 @@ fn run_cli(args: &[String]) -> Option<i32> {
             }
         }
         ("--deliver-plan", Some(folder)) => {
-            let Some(tool) = find_exiftool(None) else {
+            let Some(tool) = find_exiftool(resource_dir) else {
                 eprintln!("Deliver needs ExifTool. Set CARD_INTAKE_EXIFTOOL to its full path.");
                 return Some(1);
             };
@@ -1181,11 +1182,14 @@ fn main() {
     if let Some(code) = health::serve_admin_request(&args) {
         std::process::exit(code);
     }
-    if let Some(code) = run_cli(&args) {
+    let context = tauri::generate_context!();
+    // Where the installer puts the tools it carries, for the checks without a window too.
+    let resource_dir =
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
+    if let Some(code) = run_cli(&args, resource_dir.as_deref()) {
         std::process::exit(code);
     }
 
-    let context = tauri::generate_context!();
     log::open(&log::folder(&context.config().identifier));
     let mut builder = tauri::Builder::default();
     // The installed app opens once: starting it again shows the window that's already
